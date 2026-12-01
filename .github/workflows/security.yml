@@ -1,0 +1,62 @@
+name: Security scans
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '21 5 * * 1'
+permissions:
+  contents: read
+jobs:
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.13.10'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.1'
+      - run: uv sync --frozen && mkdir -p reports
+      - name: Python audit
+        run: uv run pip-audit --format json --output reports/python-audit.json
+      - name: npm audit
+        if: always()
+        run: cd frontend && npm ci && npm audit --json > ../reports/npm-audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-audits
+          path: reports/
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: mkdir -p reports
+      - run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.30.0 git /repo --redact --report-format json --report-path /repo/reports/gitleaks.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: secret-audit
+          path: reports/
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/setup_env.py && mkdir -p reports
+      - run: docker compose build ${{ matrix.service }}
+      - run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/reports:/reports" aquasec/trivy:0.69.3 image --exit-code 1 --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL --format json --output /reports/trivy-${{ matrix.service }}.json clipforge-${{ matrix.service }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: container-audit-${{ matrix.service }}
+          path: reports/
