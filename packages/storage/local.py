@@ -1,0 +1,75 @@
+import hashlib
+import os
+import shutil
+import tempfile
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Protocol
+
+CATEGORIES = ("raw", "temporary", "audio", "transcripts", "clips", "exports", "thumbnails")
+
+
+class Storage(Protocol):
+    def resolve(self, key: str) -> Path: ...
+    def stat(self, key: str) -> dict: ...
+
+
+class LocalStorage:
+    def __init__(
+        self, root: Path, max_bytes: int = 10 * 1024**3, reserve_bytes: int = 512 * 1024**2
+    ):
+        if max_bytes <= 0 or reserve_bytes < 0:
+            raise ValueError("Invalid storage limits")
+        self.root = root.resolve()
+        self.max_bytes, self.reserve_bytes = max_bytes, reserve_bytes
+        self.root.mkdir(parents=True, exist_ok=True)
+        for category in CATEGORIES:
+            self.resolve(category).mkdir(exist_ok=True)
+
+    def resolve(self, key: str) -> Path:
+        relative = Path(key)
+        if relative.is_absolute() or ".." in relative.parts or not relative.parts:
+            raise ValueError("Invalid storage key")
+        target = (self.root / relative).resolve()
+        if not target.is_relative_to(self.root) or target == self.root:
+            raise ValueError("Path escapes storage")
+        return target
+
+    def stat(self, key: str) -> dict:
+        path = self.resolve(key)
+        if not path.is_file():
+            raise FileNotFoundError(key)
+        with path.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        return {"size": path.stat().st_size, "sha256": digest}
+
+    def ensure_capacity(self, size: int):
+        used = sum(
+            p.stat().st_size for p in self.root.rglob("*") if p.is_file() and not p.is_symlink()
+        )
+        if (
+            size < 0
+            or used + size > self.max_bytes
+            or shutil.disk_usage(self.root).free - size < self.reserve_bytes
+        ):
+            raise OSError("Storage capacity exceeded")
+
+    def put(self, key: str, data: bytes) -> dict:
+        # Single-host advisory lock serializes quota checks and adapter writes.
+        import fcntl
+
+        with (self.root / ".write.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            self.ensure_capacity(len(data))
+            path = self.resolve(key)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with self.temporary() as directory:
+                temp = directory / "upload"
+                temp.write_bytes(data)
+                os.replace(temp, path)
+        return self.stat(key)
+
+    @contextmanager
+    def temporary(self):
+        with tempfile.TemporaryDirectory(dir=self.resolve("temporary")) as directory:
+            yield Path(directory)

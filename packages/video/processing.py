@@ -1,0 +1,141 @@
+import json
+import math
+import shutil
+import subprocess
+from pathlib import Path
+
+from packages.storage.local import LocalStorage
+
+
+class MediaError(RuntimeError):
+    pass
+
+
+class VideoProcessor:
+    def __init__(
+        self, storage: LocalStorage, timeout: int = 60, max_output_bytes: int = 100 * 1024**2
+    ):
+        if timeout <= 0 or max_output_bytes <= 0:
+            raise ValueError("Invalid media limits")
+        self.storage, self.timeout, self.max_output_bytes = storage, timeout, max_output_bytes
+
+    @staticmethod
+    def available() -> dict[str, bool]:
+        return {name: shutil.which(name) is not None for name in ("ffmpeg", "ffprobe")}
+
+    def run(self, args: list[str]) -> str:
+        try:
+            result = subprocess.run(
+                args,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=self.timeout,
+                check=True,
+            )
+            return result.stdout
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise MediaError(f"Media process failed: {type(exc).__name__}") from None
+
+    def metadata(self, key: str) -> dict:
+        path = self.storage.resolve(key)
+        if not path.is_file():
+            raise FileNotFoundError(key)
+        return json.loads(
+            self.run(
+                [
+                    "ffprobe",
+                    "-v",
+                    "error",
+                    "-protocol_whitelist",
+                    "file,pipe",
+                    "-show_entries",
+                    "format=duration,size:stream=codec_type,codec_name,width,height,sample_rate,channels",
+                    "-of",
+                    "json",
+                    str(path),
+                ]
+            )
+        )
+
+    def validate(self, key: str) -> dict:
+        data = self.metadata(key)
+        duration = float(data.get("format", {}).get("duration", 0))
+        video = next((s for s in data["streams"] if s["codec_type"] == "video"), None)
+        if not math.isfinite(duration) or not 0 < duration <= 21600:
+            raise ValueError("Invalid video duration")
+        if not video or not (
+            0 < video.get("width", 0) <= 7680 and 0 < video.get("height", 0) <= 4320
+        ):
+            raise ValueError("Invalid video resolution")
+        return data
+
+    def render(
+        self,
+        source: str,
+        destination: str,
+        *,
+        start: float = 0,
+        duration: float = 5,
+        vertical: bool = False,
+        thumbnail: bool = False,
+    ) -> dict:
+        if (
+            not all(math.isfinite(x) for x in (start, duration))
+            or start < 0
+            or not 0 < duration <= 60
+        ):
+            raise ValueError("Invalid trim interval")
+        metadata = self.validate(source)
+        if start + (0 if thumbnail else duration) > float(metadata["format"]["duration"]):
+            raise ValueError("Trim exceeds source duration")
+        if Path(destination).suffix != (".jpg" if thumbnail else ".mp4"):
+            raise ValueError("Invalid output extension")
+        if self.storage.resolve(source) == self.storage.resolve(destination):
+            raise ValueError("Cannot overwrite source")
+        self.storage.ensure_capacity(self.max_output_bytes)
+        with self.storage.temporary() as directory:
+            output = directory / ("output.jpg" if thumbnail else "output.mp4")
+            args = [
+                "ffmpeg",
+                "-nostdin",
+                "-v",
+                "error",
+                "-protocol_whitelist",
+                "file,pipe",
+                "-ss",
+                str(start),
+                "-i",
+                str(self.storage.resolve(source)),
+                "-map",
+                "0:v:0",
+                "-threads",
+                "1",
+            ]
+            if thumbnail:
+                args += ["-frames:v", "1"]
+            else:
+                args += [
+                    "-map",
+                    "0:a?",
+                    "-t",
+                    str(duration),
+                    "-c:v",
+                    "libx264",
+                    "-preset",
+                    "ultrafast",
+                    "-c:a",
+                    "aac",
+                    "-pix_fmt",
+                    "yuv420p",
+                ]
+            if vertical:
+                args += [
+                    "-vf",
+                    "scale=360:640:force_original_aspect_ratio=decrease,pad=360:640:(ow-iw)/2:(oh-ih)/2,setsar=1",
+                ]
+            args += ["-fs", str(self.max_output_bytes), str(output)]
+            self.run(args)
+            if output.stat().st_size >= self.max_output_bytes:
+                raise MediaError("Output exceeded size limit")
+            return self.storage.put(destination, output.read_bytes())

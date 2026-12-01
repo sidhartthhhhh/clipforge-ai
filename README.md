@@ -1,19 +1,94 @@
 # ClipForge AI
 
-A self-hosted autonomous AI-powered gaming
-content automation platform.
+A local-first foundation for autonomous **authorized** gaming content creation. Phase 0
+implements infrastructure, health, worker demonstrations, safe media helpers and a status
+dashboard. Discovery, highlight ranking, OAuth and publishing are future work.
 
-## Objective
+Django 5.2 LTS + DRF → PostgreSQL / Redis → Celery queues, with a Next.js dashboard.
+Native Apple Silicon inference stays separate from Linux containers. See
+[architecture](docs/architecture/system-architecture.md), [ADRs](docs/architecture/decisions)
+and [verification](docs/phases/phase-0-verification.md).
 
-Automate gaming content discovery, highlight
-detection, video editing, YouTube publishing,
-analytics and content strategy optimization.
+## Prerequisites and installation
 
-## Status
+Python 3.12, uv, Node 22.23.1+, npm, Docker Desktop with ARM64 support on Apple Silicon,
+and native FFmpeg/FFprobe. An 8 GiB host works with conservative concurrency; image builds
+may compete for memory. Install missing global tools explicitly yourself; setup does not.
 
-Phase 0 - Project Foundation
+From this repository directory:
 
-## Architecture
+```sh
+make setup
+make up
+make status
+make smoke
+```
 
-Python, Django, PostgreSQL, Redis, Celery,
-Next.js, FFmpeg and multimodal AI.
+Setup preserves existing .env, generates random local secrets if absent, installs exactly
+locked Python/frontend dependencies, and downloads no AI models. Compose builds services,
+runs migrations, then starts API/worker/Beat/frontend. Open http://localhost:3000 and
+http://localhost:8000/api/v1/health/live/ . Readiness is /api/v1/health/ready/ .
+Operational status at /api/v1/system/status/ and /api/schema/, /api/docs/ require a staff
+session. The dashboard deliberately shows restricted operational data as unavailable;
+operator login UI is deferred. Authenticated tests verify the staff-only path.
+
+## Native development
+
+```sh
+make native-services
+uv run python manage.py migrate
+uv run python manage.py runserver 127.0.0.1:8000
+# another terminal
+cd frontend && npm run dev
+```
+
+Stop Compose API/frontend before binding the same ports natively. Native DB/Redis ports
+are localhost:5433/6380. Default Compose exposes neither database nor broker.
+For optional transcription setup and the pending real-model smoke test, see
+[workers](workers/README.md). No automatic model downloads or paid API calls.
+
+## Commands and tests
+
+| Command | Purpose |
+|---|---|
+| make up / down / restart | Build/start, stop (preserve volumes), restart services |
+| make logs / status | Service logs and health |
+| make migrate | Run database migrations |
+| make test | Unit and synthetic media tests; no DB required |
+| make integration | Actual PostgreSQL/Redis test; native services required |
+| make lint / format / typecheck | Python and frontend checks |
+| make check | Quality, unit/media tests and production frontend build |
+| make smoke | Actual queued execution, retry, failure and fresh Beat heartbeat |
+| make security | Dependency audits; findings fail the command |
+
+CI adds Docker builds, Compose smoke, Gitleaks and Trivy with report artifacts. Hosted CI
+is not verified until an authorized push triggers it. Unit tests mock services; integration
+uses PostgreSQL/Redis; media tests generate their own footage. No real gameplay is used.
+
+## Configuration and security
+
+Copy values from .env.example only through setup or your private secret manager. Never
+commit .env, generated media or models. Production settings require explicit external
+hosts, strong secret length and HTTPS/secure cookies. A TLS reverse proxy, ingress body/rate
+limits, backups and deployment-specific secrets are required before public hosting.
+Untrusted media is processed with bounded subprocesses, never shell commands. Application
+logs omit arbitrary payloads and secrets. Storage assumes an application-owned root.
+See [threat model](docs/security/threat-model.md) and [SECURITY](SECURITY.md).
+
+## Troubleshooting and limitations
+
+Docker socket permission errors require Docker Desktop access. Port conflicts can be
+resolved with BACKEND_PORT/FRONTEND_PORT and a matching NEXT_PUBLIC_API_URL; rebuild frontend
+when the public API URL changes. Also update CORS_ALLOWED_ORIGINS and CSRF_TRUSTED_ORIGINS
+if frontend origin changes. Do not expose Redis publicly. Readiness 503 means a DB or
+Redis check failed; liveness stays independent. Use `docker compose logs --tail=100`.
+
+Compose media volume and native ./storage are separate; future mixed media workers must
+use an explicit shared bind mount or object storage. Adapter quotas do not replace OS
+quotas. One Beat instance only. Native solo workers need external process supervision for
+hard inference deadlines. SSE/WebSocket live updates are deferred; dashboard polls every
+30 seconds. No fabricated content metrics are displayed.
+
+[Roadmap](docs/architecture/development-roadmap.md) starts with permission records and
+authorized sources. [Compliance](docs/architecture/content-compliance.md) and
+[publishing design](docs/architecture/automation-design.md) must guide later work.

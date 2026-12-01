@@ -1,0 +1,32 @@
+[project]
+name = "clipforge-ai"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+ "django>=5.2,<5.3", "djangorestframework>=3.16,<4", "drf-spectacular>=0.28,<1",
+ "django-cors-headers>=4.7,<5", "psycopg[binary]>=3.2,<4", "redis>=5,<7",
+ "celery[redis]>=5.5,<6", "django-celery-beat>=2.8,<3", "gunicorn>=23,<26",
+ "django-environ>=0.12,<1",
+]
+[dependency-groups]
+dev = ["pytest>=8,<10", "pytest-django>=4.11,<5", "pytest-cov>=6,<8", "ruff>=0.11,<1", "mypy>=1.15,<2", "django-stubs>=5.2,<6", "djangorestframework-stubs>=3.16,<4", "types-redis", "pip-audit>=2.9,<3", "pre-commit>=4,<5"]
+[project.optional-dependencies]
+vision = ["opencv-python-headless>=4.11,<5", "scenedetect>=0.6.6,<1"]
+native = ["mlx-whisper>=0.4,<1; sys_platform == 'darwin' and platform_machine == 'arm64'"]
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+pythonpath = ["."]
+testpaths = ["tests"]
+markers = ["integration: requires PostgreSQL and Redis", "media: requires ffmpeg and ffprobe"]
+[tool.ruff]
+extend-exclude = ["frontend", "reports"]
+line-length = 100
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+[tool.mypy]
+python_version = "3.12"
+plugins = ["mypy_django_plugin.main"]
+ignore_missing_imports = true
+check_untyped_defs = true
+[tool.django-stubs]
+django_settings_module = "config.settings.test"
