@@ -1,0 +1,108 @@
+name: clipforge
+x-app: &app
+  image: clipforge-backend
+  build:
+    context: .
+    dockerfile: infrastructure/backend.Dockerfile
+  env_file: .env
+  environment: &environment
+    DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    REDIS_URL: redis://redis:6379/0
+    STORAGE_ROOT: /app/storage
+  volumes:
+    - media:/app/storage
+  restart: unless-stopped
+  mem_limit: 768m
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+services:
+  db:
+    image: postgres:17.7-bookworm
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    mem_limit: 512m
+  redis:
+    image: redis:7.4.7-bookworm
+    command: [redis-server, --appendonly, 'yes', --maxmemory, 128mb, --maxmemory-policy, noeviction]
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    mem_limit: 256m
+  migrate:
+    <<: *app
+    command: [python, manage.py, migrate, --noinput]
+    restart: 'no'
+  backend:
+    <<: *app
+    ports:
+      - '127.0.0.1:${BACKEND_PORT:-8000}:8000'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health/ready/', timeout=8)"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+  worker:
+    <<: *app
+    command: [celery, -A, config, worker, --loglevel=INFO, --concurrency=1, -Q, 'default,ingestion,ai,rendering,publishing', --hostname=foundation@%h]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD-SHELL, 'celery -A config inspect ping --destination foundation@$$HOSTNAME --timeout 3']
+      interval: 30s
+      timeout: 10s
+      retries: 5
+  beat:
+    <<: *app
+    command: [celery, -A, config, beat, --loglevel=INFO]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, python, scripts/beat_health.py]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+  frontend:
+    build:
+      context: frontend
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    ports:
+      - '127.0.0.1:${FRONTEND_PORT:-3000}:3000'
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    mem_limit: 512m
+volumes:
+  database:
+  redis:
+  media:
