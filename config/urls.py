@@ -1,0 +1,18 @@
+from django.contrib.auth.views import LoginView, LogoutView
+from django.urls import path
+from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
+
+from apps.health.views import live, ready, system_status
+
+urlpatterns = [
+    path("accounts/login/", LoginView.as_view(), name="login"),
+    path("accounts/logout/", LogoutView.as_view(), name="logout"),
+    path("api/v1/health/live/", live),
+    path("api/v1/health/ready/", ready),
+    path("api/v1/system/status/", system_status),
+    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
+    path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema")),
+]
+
+handler404 = "apps.core.errors.not_found"
+handler500 = "apps.core.errors.server_error"
