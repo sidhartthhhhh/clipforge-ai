@@ -29,8 +29,10 @@ locked Python/frontend dependencies, and downloads no AI models. Compose builds 
 runs migrations, then starts API/worker/Beat/frontend. Open http://localhost:3000 and
 http://localhost:8000/api/v1/health/live/ . Readiness is /api/v1/health/ready/ .
 Operational status at /api/v1/system/status/ and /api/schema/, /api/docs/ require a staff
-session. The dashboard deliberately shows restricted operational data as unavailable;
-operator login UI is deferred. Authenticated tests verify the staff-only path.
+session. Create an operator with `docker compose exec backend python manage.py createsuperuser`,
+then sign in at http://localhost:8000/accounts/login/ using the same hostname as the
+dashboard. Credentialed API requests reuse that staff session. Logout requires a CSRF-protected
+POST to /accounts/logout/. The dashboard shows operational data as restricted until login.
 
 ## Native development
 
@@ -54,7 +56,7 @@ For optional transcription setup and the pending real-model smoke test, see
 | make up / down / restart | Build/start, stop (preserve volumes), restart services |
 | make logs / status | Service logs and health |
 | make migrate | Run database migrations |
-| make test | Unit and synthetic media tests; no DB required |
+| make test | Unit, authentication and synthetic media tests; native DB required |
 | make integration | Actual PostgreSQL/Redis test; native services required |
 | make lint / format / typecheck | Python and frontend checks |
 | make check | Quality, unit/media tests and production frontend build |
@@ -62,8 +64,10 @@ For optional transcription setup and the pending real-model smoke test, see
 | make security | Dependency audits; findings fail the command |
 
 CI adds Docker builds, Compose smoke, Gitleaks and Trivy with report artifacts. Hosted CI
-is not verified until an authorized push triggers it. Unit tests mock services; integration
-uses PostgreSQL/Redis; media tests generate their own footage. No real gameplay is used.
+is not verified until an authorized push triggers it. Unit tests mock external services;
+authentication tests require PostgreSQL. Run `make native-services` before `make test` or
+`make check`. Integration uses PostgreSQL/Redis; media tests generate their own footage.
+No real gameplay is used.
 
 ## Configuration and security
 
