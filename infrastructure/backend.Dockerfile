@@ -1,10 +1,11 @@
-FROM python:3.12.13-slim-bookworm AS builder
+FROM python:3.12.13-slim-trixie AS builder
 COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /usr/local/bin/uv
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
-FROM python:3.12.13-slim-bookworm AS runtime
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/* && useradd --create-home --uid 10001 app
+FROM python:3.12.13-slim-trixie AS runtime
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/* && useradd --create-home --uid 10001 app
+RUN python -m pip uninstall -y pip
 WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
 COPY --chown=app:app . .
