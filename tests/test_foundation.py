@@ -187,3 +187,78 @@ def test_staff_session(django_user_model):
     client.logout()
 
     assert client.get("/api/v1/system/status/").status_code == 403
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("is_staff, expected", [(True, 200), (False, 403)])
+def test_login_form_csrf_and_logout(django_user_model, is_staff, expected):
+    django_user_model.objects.create_user(
+        username="form-user", password="test-form-only", is_staff=is_staff
+    )
+    client = APIClient(enforce_csrf_checks=True)
+    login_url = "/accounts/login/"
+    assert client.get(login_url).status_code == 200
+    credentials = {"username": "form-user", "password": "test-form-only"}
+    assert client.post(login_url, credentials).status_code == 403
+    token = client.cookies["csrftoken"].value
+    assert (
+        client.post(
+            login_url,
+            {**credentials, "csrfmiddlewaretoken": token},
+            HTTP_ORIGIN="https://untrusted.invalid",
+        ).status_code
+        == 403
+    )
+    rejected = client.post(
+        login_url, {**credentials, "password": "wrong", "csrfmiddlewaretoken": token}
+    )
+    assert rejected.status_code == 200
+    assert b"Invalid username or password" in rejected.content
+    assert "_auth_user_id" not in client.session
+    response = client.post(login_url, {**credentials, "csrfmiddlewaretoken": token})
+    assert response.status_code == 302
+    assert "_auth_user_id" in client.session
+    with (
+        patch("apps.health.views.dependencies", return_value={"database": True, "redis": True}),
+        patch("apps.health.views.app.control.inspect") as inspect,
+    ):
+        inspect.return_value.ping.return_value = {"worker": {"ok": "pong"}}
+        for endpoint in ("/api/v1/system/status/", "/api/schema/", "/api/docs/"):
+            assert client.get(endpoint).status_code == expected
+    assert client.get("/accounts/logout/").status_code == 405
+    assert client.post("/accounts/logout/").status_code == 403
+    assert (
+        client.post(
+            "/accounts/logout/", {"csrfmiddlewaretoken": client.cookies["csrftoken"].value}
+        ).status_code
+        == 302
+    )
+    assert "_auth_user_id" not in client.session
+    assert client.get("/api/v1/system/status/").status_code == 403
+
+
+def test_credentialed_cors():
+    client = APIClient()
+    allowed = client.get("/api/v1/health/live/", HTTP_ORIGIN="http://localhost:3000")
+    assert allowed["Access-Control-Allow-Origin"] == "http://localhost:3000"
+    assert allowed["Access-Control-Allow-Credentials"] == "true"
+    denied = client.get("/api/v1/health/live/", HTTP_ORIGIN="https://untrusted.invalid")
+    assert "Access-Control-Allow-Origin" not in denied
+
+
+def test_native_provider_errors(tmp_path, monkeypatch):
+    import sys
+
+    from packages.ai.interfaces import MLXTranscriptionProvider
+
+    with pytest.raises(ValueError, match="local model"):
+        MLXTranscriptionProvider(tmp_path / "absent")
+    provider = MLXTranscriptionProvider(tmp_path)
+    with pytest.raises(FileNotFoundError):
+        provider.transcribe(tmp_path / "absent.wav")
+    audio = tmp_path / "synthetic.wav"
+    audio.write_bytes(b"test")
+    monkeypatch.setitem(sys.modules, "mlx_whisper", None)
+    with pytest.raises(ModuleNotFoundError):
+        provider.transcribe(audio)
+    assert APIClient().get("/api/v1/health/live/").status_code == 200
