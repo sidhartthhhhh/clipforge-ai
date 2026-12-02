@@ -5,8 +5,72 @@
 Functional stabilization: **PASS** on local ARM64. Security gate: **FAIL**, unresolved
 container advisories remain and require explicit risk review/acceptance or a separately
 validated remediation before untrusted-media/public deployment. No risk acceptance is implied.
-Hosted stabilization CI: **PENDING HOSTED VERIFICATION**. No push or PR was performed.
+Hosted stabilization CI at `47754b2`: **10/14 PASS; four container scan checks FAIL**.
+PR #2 is open. This follow-up performs no push or merge.
 Phase 1 is functionally prepared, but is not security-cleared for real content ingestion.
+
+## PR #2 hosted follow-up — 2026-12-02
+
+Reviewed head `47754b24aba87fb9db8bda516e895028cd3c62ab` on
+`fix/phase-0-stabilization`. Latest PR security run:
+[46906429061](https://github.com/sidhartthhhhh/clipforge-ai/actions/runs/46906429061);
+latest push security run:
+[46906391038](https://github.com/sidhartthhhhh/clipforge-ai/actions/runs/46906391038).
+Quality runs 46906429270 (PR) and 46906391544 (push) pass backend, frontend and Compose.
+Dependency audits and Gitleaks also pass in both events. Only the two image scans fail
+in each event. The original Redis service startup defect is now hosted-verified as fixed.
+The existing local record contains 18 passing tests across unit/auth/media and integration,
+with 86% unit-suite coverage. Successful tests/builds were not repeated in this follow-up.
+
+Trivy JSON was downloaded with GitHub CLI and analyzed programmatically. Counts below
+are package/advisory occurrences, not distinct CVEs. Complete reports remain in hosted
+artifacts and ignored local `reports/hosted-*` directories. No secret values were printed.
+
+| PR image | Total | Critical | High | Medium | Low | Unknown | Listed fixes | Secrets |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| backend | 2379 | 10 | 382 | 1242 | 571 | 174 | 0 | 0 |
+| frontend | 212 | 0 | 50 | 75 | 78 | 9 | 0 | 0 |
+
+Push artifacts match the PR artifacts exactly by CVE/package/version/severity/fix tuples.
+
+Unique critical CVEs: **two backend, zero frontend**.
+
+| CVE | Affected packages | Installed version | Fix availability / scanner status |
+|---|---|---|---|
+| CVE-2026-135736 | `ffmpeg`, `libavcodec61`, `libavdevice61`, `libavfilter10`, `libavformat61`, `libavutil59`, `libpostproc58`, `libswresample5`, `libswscale8` | 7:7.1.5-0+deb13u1 | None listed; fix_deferred |
+| CVE-2026-6653 | `libxml2` | 2.12.7+dfsg+really2.9.14-2.1+deb13u3 | None listed; affected |
+
+An empty FixedVersion means no fix is listed in this feed; it does not establish that no
+upstream remedy exists anywhere. Further reachability or alternate-media-build analysis
+would exceed this targeted follow-up and was not attempted.
+
+Scoped review: security.yml already scans all severities with vulnerability/secret scanning,
+exit code 1, and `if: always()` artifact upload. Both Dockerfiles already use Trixie updates
+and remove unused package managers. No scanner configuration defect was confirmed. No
+additional vulnerable dependency was established as safely removable: FFmpeg is required,
+and removing its multimedia/XML libraries without dependency/behavior analysis is unsafe.
+No workflow, Dockerfile, package version or security threshold changed; no rebuild occurred.
+
+### Proposed security gate policy — approval required, NOT implemented
+
+- Retain complete vulnerability and secret JSON, scanner/database metadata and image digest
+  for every image/run, including failed gates; propose 90-day artifact retention.
+- Fail closed on scanner errors, missing/malformed reports, any secret finding, and any
+  HIGH/CRITICAL finding with a listed fix.
+- Keep **every unresolved CRITICAL finding blocking by default**, even with no listed fix.
+  An exception requires explicit maintainer approval per CVE/package/image scope, evidence
+  of applicability, compensating controls, an owner and expiry no longer than 30 days.
+  Expired, unapproved or scope-mismatched exceptions block automatically; findings stay visible.
+- Proposed treatment of other findings: retain/report all; track unresolved HIGH with an owner
+  and review date, and triage MEDIUM/LOW/UNKNOWN rather than failing solely on their presence.
+  This changes current gate behavior and must not be adopted without approval.
+- Re-evaluate on each build and the existing weekly schedule. A newly available fix invalidates
+  a no-fix exception. Avoid blanket ignores and do not use `--ignore-unfixed` as the entire gate.
+
+No exception or policy change is approved here. Under the unchanged current gate, PR #2 is
+**not merge-ready**. The two critical CVEs remain explicit blockers even under the proposed
+policy unless remediated or narrowly accepted. Browser checks are manual; real transcription
+is deferred to Phase 2. No Phase 1 work was started.
 
 ## Baseline and confirmed root causes
 
@@ -63,7 +127,7 @@ There was no existing phase verification report, so this file was created.
 | Image FFmpeg / FFprobe | PASS | FFmpeg 7.1.5; synthetic source rendered to 360×640, metadata asserted |
 | Non-root applications | PASS | Backend user app; frontend uid 1000 |
 | `git diff --check` | PASS | No whitespace errors |
-| Stabilization hosted CI | PENDING HOSTED VERIFICATION | Branch not pushed |
+| Stabilization hosted CI | FAIL (security only) | At 47754b2, 10/14 pass; backend/frontend Trivy fail on push and PR |
 
 Local runtime used `docker compose -f compose.yaml -f infrastructure/compose.native.yaml`
 so native database mappings were preserved. No volumes or unrelated Docker projects were
@@ -81,7 +145,7 @@ untrusted origin. Frontend fetch uses `credentials: "include"`; session cookies 
 and SameSite=Lax. Production enforces secure cookies. Use matching localhost hostnames for
 UI and backend; alternate deployments require explicit origin settings.
 
-**NOT RUN**: interactive browser verification. No browser automation capability was available
+**NOT RUN — deferred to manual testing**: interactive browser verification. No browser automation capability was available
 in this session; Django API tests and container HTTP checks are not claimed as browser tests.
 
 **PASS**: provider interfaces import on native arm64, mock transcription works, absent input
@@ -90,7 +154,7 @@ raises ModuleNotFoundError only when the optional provider is invoked. Backend s
 liveness succeed with it absent. The native dependency extra is restricted to Darwin ARM64;
 Linux images omit extras. Existing native-worker documentation describes this separation.
 
-**NOT RUN**: real native transcription. mlx_whisper is not installed in the project venv,
+**NOT RUN — deferred to Phase 2**: real native transcription. mlx_whisper is not installed in the project venv,
 no model path is configured, and the standard Hugging Face model cache does not exist.
 No claim is made about arbitrary model files elsewhere on the workstation. An approved
 local model and optional dependencies must be provisioned explicitly before that smoke test.
@@ -524,14 +588,7 @@ README corrections, CHANGELOG and this report. Existing application behavior was
 The stabilization branch contains focused Conventional Commits; no main history rewrite,
 push, merge, paid resource or Phase 1 work was performed.
 
-Remaining decisions: review unresolved container advisory risk, authorize any future model
-provisioning, and perform interactive browser checks. Hosted AMD64 build/runtime and the
-corrected Actions service parsing still need the pushed branch run. Functional checks are
-complete; security approval and hosted verification remain outstanding.
-
-After reviewing and authorizing publication, from this repository:
-
-```sh
-git push -u origin fix/phase-0-stabilization
-gh pr create --base main --head fix/phase-0-stabilization --title "fix: stabilize Phase 0 CI, containers and verification" --body "Fix Redis CI health-check quoting, update tested container bases and runtime packages, strengthen auth/AI regressions, and record local verification plus unresolved security findings."
-```
+Remaining decisions: resolve or explicitly review the unresolved container risk and approve
+any proposed gate-policy change. Hosted application quality and Compose runtime passed at
+47754b2; container security remains FAIL. Browser verification is deferred to manual testing,
+and real transcription to Phase 2. This documentation-only follow-up is not pushed.
