@@ -32,7 +32,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: uv run ruff check . && uv run ruff format --check .
       - run: uv run mypy apps config packages
-      - run: uv run python manage.py check && uv run python manage.py migrate --noinput
+      - run: uv run python manage.py check && uv run python manage.py makemigrations --check --dry-run && uv run python manage.py migrate --noinput
       - run: uv run pytest --cov=apps --cov=packages --cov-report=xml --junitxml=reports/tests.xml
       - uses: actions/upload-artifact@v4
         if: always()
@@ -65,6 +65,20 @@ jobs:
       - run: docker compose up -d --build --wait --wait-timeout 180
       - run: docker compose exec -T backend python scripts/smoke.py
       - run: curl --fail --max-time 10 http://localhost:3000/
+      - name: Exercise the clip workflow
+        run: |
+          SMOKE_PASSWORD=$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')
+          echo "::add-mask::$SMOKE_PASSWORD"
+          export SMOKE_PASSWORD
+          docker compose exec -T -e DJANGO_SUPERUSER_PASSWORD="$SMOKE_PASSWORD" backend \
+            python manage.py createsuperuser --noinput --username smoke --email smoke@example.invalid
+          docker compose exec -T worker sh -c 'ffmpeg -v error -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine -t 5 -c:v libx264 -pix_fmt yuv420p -c:a aac /tmp/smoke.mp4 && cat /tmp/smoke.mp4' > /tmp/smoke.mp4
+          python3 scripts/smoke_studio.py http://localhost:8000 smoke /tmp/smoke.mp4
+      - name: Validate production configuration
+        run: |
+          export DOMAIN=clips.example.com COMPOSE_FILE=compose.yaml:infrastructure/compose.production.yaml
+          docker compose config --quiet
+          docker compose run --rm --no-deps proxy caddy validate --config /etc/caddy/Caddyfile
       - name: Collect service evidence
         if: always()
         run: |
