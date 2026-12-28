@@ -1,6 +1,7 @@
 import json
 import logging
 from contextvars import ContextVar
+from datetime import UTC, datetime
 
 correlation_id: ContextVar[str] = ContextVar("correlation_id", default="")
 
@@ -10,6 +11,7 @@ class SafeJSONFormatter(logging.Formatter):
         # Allowlisted fields: arbitrary messages/exception strings can contain tokens or media text.
         return json.dumps(
             {
+                "timestamp": datetime.fromtimestamp(record.created, UTC).isoformat(),
                 "level": record.levelname,
                 "logger": record.name,
                 "event": getattr(record, "event", "application_log"),
