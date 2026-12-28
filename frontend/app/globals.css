@@ -246,6 +246,7 @@ button:disabled {
 .panel .error,
 .error {
   color: var(--danger);
+  margin: 0 0 12px;
 }
 .rows {
   list-style: none;
@@ -256,7 +257,7 @@ button:disabled {
   display: grid;
   grid-template-columns: 1fr auto auto;
   gap: 16px;
-  align-items: center;
+  align-items: start;
   padding: 14px 0;
   border-top: 1px solid var(--line);
 }
