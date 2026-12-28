@@ -1,5 +1,15 @@
 # Changelog
 
+## Phase 0.2 hardening — unreleased
+
+- Upgrade Django to 5.2.20, resolving seven published advisories.
+- Log unhandled API exceptions, preserve error headers and return validation details.
+- Add UTC timestamps and traceback locations to logs without exception text.
+- Retry Celery tasks on transient Redis connection and timeout errors.
+- Make health checks work under production settings; add opt-in TRUST_PROXY_TLS_HEADER.
+- Stream storage writes and tolerate files removed during quota scans.
+- Reduce the default media process timeout from 60 to 40 seconds, below Celery's limits.
+
 ## Phase 0.1 stabilization — unreleased
 
 - Correct GitHub Actions Redis health-check argument quoting.
