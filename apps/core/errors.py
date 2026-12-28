@@ -1,8 +1,18 @@
 from django.http import JsonResponse
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import APIException, ValidationError
 from rest_framework.views import exception_handler as drf_handler
 
 from packages.logging.formatters import correlation_id
+
+
+class Conflict(APIException):
+    """A valid request that current state forbids; the code is safe to show to operators."""
+
+    status_code = 409
+
+    def __init__(self, code: str):
+        self.reason = code
+        super().__init__(code)
 
 
 def exception_handler(exc, context):
@@ -15,6 +25,8 @@ def exception_handler(exc, context):
         "message": "Request failed",
         "request_id": correlation_id.get(),
     }
+    if isinstance(exc, Conflict):
+        error["code"] = exc.reason
     if isinstance(exc, ValidationError):
         error["details"] = response.data
     response.data = {"error": error}
