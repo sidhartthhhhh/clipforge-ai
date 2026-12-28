@@ -1,6 +1,5 @@
+import { apiBase } from "../../lib/api";
 import Status from "../status";
-
-const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 export default function System() {
   return (

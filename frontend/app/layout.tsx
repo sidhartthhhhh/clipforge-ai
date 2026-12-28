@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Account from "./account";
 import "./globals.css";
 export const metadata: Metadata = {
   title: "ClipForge AI",
-  description: "Local content automation foundation",
+  description: "Turn authorized gameplay footage into vertical clips",
 };
 export default function Layout({
   children,
@@ -18,19 +19,20 @@ export default function Layout({
           <Link href="/" className="brand">
             ◈ ClipForge <span>AI</span>
           </Link>
-          <span className="badge">PHASE 0 · LOCAL FOUNDATION</span>
+          <Account />
         </header>
         <div className="shell">
           <aside>
             <p className="label">WORKSPACE</p>
             <nav aria-label="Main navigation">
               <Link href="/">Overview</Link>
+              <Link href="/library">Source library</Link>
+              <Link href="/studio">Clip studio</Link>
               <Link href="/system">System status</Link>
             </nav>
             <p className="label">COMING LATER</p>
             <ul className="future">
-              <li>Source library</li>
-              <li>Highlight studio</li>
+              <li>Automatic highlights</li>
               <li>Publishing</li>
               <li>Analytics</li>
             </ul>
