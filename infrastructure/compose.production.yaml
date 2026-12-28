@@ -26,6 +26,7 @@ services:
     image: caddy:2.10.2-alpine
     environment:
       DOMAIN: ${DOMAIN}
+      MAX_REQUEST_BYTES: ${MAX_REQUEST_BYTES:-1074790400}
     ports:
       - '${HTTP_PORT:-80}:80'
       - '${HTTPS_PORT:-443}:443'
