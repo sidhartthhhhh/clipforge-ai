@@ -1,9 +1,15 @@
 import subprocess
 
 import pytest
+from django.core.cache import cache
 from rest_framework.test import APIClient
 
 from apps.permissions.models import Creator, ReusePermission
+
+
+@pytest.fixture(autouse=True)
+def clean_cache():
+    cache.clear()
 
 
 @pytest.fixture
