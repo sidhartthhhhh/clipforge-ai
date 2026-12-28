@@ -1,6 +1,7 @@
 import hashlib
 import os
 import shutil
+import stat
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
@@ -43,13 +44,22 @@ class LocalStorage:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
         return {"size": path.stat().st_size, "sha256": digest}
 
+    def used_bytes(self) -> int:
+        used = 0
+        for directory, _, names in os.walk(self.root):
+            for name in names:
+                try:
+                    info = os.lstat(os.path.join(directory, name))
+                except FileNotFoundError:
+                    continue  # Another job removed its temporary file during the scan.
+                if stat.S_ISREG(info.st_mode):
+                    used += info.st_size
+        return used
+
     def ensure_capacity(self, size: int):
-        used = sum(
-            p.stat().st_size for p in self.root.rglob("*") if p.is_file() and not p.is_symlink()
-        )
         if (
             size < 0
-            or used + size > self.max_bytes
+            or self.used_bytes() + size > self.max_bytes
             or shutil.disk_usage(self.root).free - size < self.reserve_bytes
         ):
             raise OSError("Storage capacity exceeded")
