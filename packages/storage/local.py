@@ -1,13 +1,15 @@
 import hashlib
+import io
 import os
 import shutil
 import stat
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Protocol
+from typing import BinaryIO, Protocol
 
 CATEGORIES = ("raw", "temporary", "audio", "transcripts", "clips", "exports", "thumbnails")
+CHUNK_BYTES = 1024**2
 
 
 class Storage(Protocol):
@@ -65,17 +67,29 @@ class LocalStorage:
             raise OSError("Storage capacity exceeded")
 
     def put(self, key: str, data: bytes) -> dict:
+        return self.put_stream(key, io.BytesIO(data), len(data))
+
+    def put_stream(self, key: str, stream: BinaryIO, size: int) -> dict:
+        """Atomically store exactly `size` bytes without holding the content in memory."""
         # Single-host advisory lock serializes quota checks and adapter writes.
         import fcntl
 
         with (self.root / ".write.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            self.ensure_capacity(len(data))
+            self.ensure_capacity(size)
             path = self.resolve(key)
             path.parent.mkdir(parents=True, exist_ok=True)
             with self.temporary() as directory:
                 temp = directory / "upload"
-                temp.write_bytes(data)
+                written = 0
+                with temp.open("wb") as output:
+                    while chunk := stream.read(CHUNK_BYTES):
+                        written += len(chunk)
+                        if written > size:
+                            raise ValueError("Stream size does not match declared size")
+                        output.write(chunk)
+                if written != size:
+                    raise ValueError("Stream size does not match declared size")
                 os.replace(temp, path)
         return self.stat(key)
 
