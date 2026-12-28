@@ -4,6 +4,8 @@ from .base import ALLOWED_HOSTS
 if not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS or "localhost" in ALLOWED_HOSTS:
     raise ValueError("Production requires explicit external allowed hosts")
 SECURE_SSL_REDIRECT = True
+# Container probes use plain HTTP inside the private network; responses are aggregate only.
+SECURE_REDIRECT_EXEMPT = [r"^api/v1/health/(live|ready)/$"]
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 SECURE_HSTS_SECONDS = 31536000
