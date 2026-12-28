@@ -136,6 +136,8 @@ class VideoProcessor:
                 ]
             args += ["-fs", str(self.max_output_bytes), str(output)]
             self.run(args)
-            if output.stat().st_size >= self.max_output_bytes:
+            size = output.stat().st_size
+            if size >= self.max_output_bytes:
                 raise MediaError("Output exceeded size limit")
-            return self.storage.put(destination, output.read_bytes())
+            with output.open("rb") as stream:
+                return self.storage.put_stream(destination, stream, size)
