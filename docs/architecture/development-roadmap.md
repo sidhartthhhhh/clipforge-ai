@@ -8,6 +8,9 @@
 5. Phase 4: OAuth, quota accounting, guarded uploads and reconciliation; opt-in autopilot.
 6. Phase 5: analytics sync and measured optimization with budget boundaries.
 
+Status: phase 1 and the manual part of phase 3 (operator-chosen clips) are implemented.
+Transcription, automatic highlights, subtitles, publishing and analytics are not.
+
 Phase 1 prerequisites: review Phase 0 pending checks; approve data model and retention;
 provide documented source licenses; select target platform APIs and inspect current terms;
 define storage budget and operational owner. Do not enable uploads before the publishing

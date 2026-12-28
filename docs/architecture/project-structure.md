@@ -4,7 +4,10 @@
 |---|---|
 | apps/core | Consistent errors |
 | apps/health | Liveness, readiness, protected status |
-| apps/automation | Safe Celery demonstration tasks |
+| apps/automation | Shared task base class and demonstration tasks |
+| apps/permissions | Creators, reuse permissions, revocation and audit history |
+| apps/ingestion | Source uploads, validation and recovery |
+| apps/rendering | Clip requests, background rendering and downloads |
 | config | Settings, URL routing, WSGI, Celery |
 | packages | Configuration, logging, storage, video, AI protocols |
 | frontend | Next.js responsive dashboard and typed API client |
@@ -16,5 +19,4 @@
 | .github/workflows | Quality, integration, images, smoke and security |
 | docs | Architecture decisions, security and phase evidence |
 
-Future modules are permissions, sources, ingestion, analysis, editing, publishing,
-analytics and game profiles. Add each only when its model and use case are implemented.
+Future modules are analysis, publishing, analytics and game profiles. Add each only when its model and use case are implemented.

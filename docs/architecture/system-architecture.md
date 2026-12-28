@@ -17,7 +17,7 @@ flowchart LR
   Worker --> PG
 ```
 
-Implemented apps: core, health, automation. Shared packages: configuration, logging,
+Implemented apps: core, health, automation, permissions, ingestion, rendering. Shared packages: configuration, logging,
 storage, video, AI. See ADRs for alternatives and trade-offs. Future worker topology must
 avoid two different hosts interpreting the same local path differently; use object keys.
 Detailed health/schema/docs require Django staff session authentication. Operators sign in at
