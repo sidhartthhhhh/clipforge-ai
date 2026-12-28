@@ -44,3 +44,15 @@ def test_health_probe_is_not_redirected_to_https():
 
 def test_other_routes_redirect_to_https():
     assert production_get("/accounts/login/") == ("301 https://clips.example.com/accounts/login/")
+
+
+def test_forwarded_tls_header_is_untrusted_by_default():
+    result = production_get("/accounts/login/", "HTTP_X_FORWARDED_PROTO=https")
+    assert result.startswith("301 ")
+
+
+def test_forwarded_tls_header_can_be_trusted_explicitly():
+    result = production_get(
+        "/accounts/login/", "HTTP_X_FORWARDED_PROTO=https", TRUST_PROXY_TLS_HEADER="true"
+    )
+    assert result == "200"
