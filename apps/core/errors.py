@@ -1,4 +1,5 @@
 from django.http import JsonResponse
+from rest_framework.exceptions import ValidationError
 from rest_framework.views import exception_handler as drf_handler
 
 from packages.logging.formatters import correlation_id
@@ -9,13 +10,14 @@ def exception_handler(exc, context):
     if response is None:
         # Let Django log the traceback, roll back and answer through handler500.
         return None
-    response.data = {
-        "error": {
-            "code": f"http_{response.status_code}",
-            "message": "Request failed",
-            "request_id": correlation_id.get(),
-        }
+    error = {
+        "code": f"http_{response.status_code}",
+        "message": "Request failed",
+        "request_id": correlation_id.get(),
     }
+    if isinstance(exc, ValidationError):
+        error["details"] = response.data
+    response.data = {"error": error}
     return response
 
 

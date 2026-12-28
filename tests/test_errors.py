@@ -1,7 +1,7 @@
 import logging
 from unittest.mock import patch
 
-from rest_framework.exceptions import Throttled
+from rest_framework.exceptions import PermissionDenied, Throttled, ValidationError
 from rest_framework.test import APIClient
 
 from apps.core.errors import exception_handler
@@ -26,3 +26,14 @@ def test_error_headers_are_preserved():
     response = exception_handler(Throttled(wait=7), {})
     assert response.status_code == 429
     assert response["Retry-After"] == "7"
+
+
+def test_only_validation_errors_expose_details():
+    invalid = exception_handler(ValidationError({"url": ["Required."]}), {})
+    assert invalid.status_code == 400
+    assert invalid.data["error"]["details"] == {"url": ["Required."]}
+
+    denied = exception_handler(PermissionDenied("internal reason"), {})
+    assert denied.status_code == 403
+    assert "details" not in denied.data["error"]
+    assert "internal reason" not in str(denied.data)
