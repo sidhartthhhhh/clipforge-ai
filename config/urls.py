@@ -4,11 +4,13 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.routers import SimpleRouter
 
 from apps.health.views import live, ready, system_status
+from apps.ingestion.views import SourceVideoViewSet
 from apps.permissions.views import AuditEventViewSet, CreatorViewSet, ReusePermissionViewSet
 
 router = SimpleRouter()
 router.register("creators", CreatorViewSet)
 router.register("permissions", ReusePermissionViewSet)
+router.register("sources", SourceVideoViewSet)
 router.register("audit", AuditEventViewSet)
 
 urlpatterns = [

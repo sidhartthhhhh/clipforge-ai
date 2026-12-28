@@ -23,6 +23,7 @@ INSTALLED_APPS = [
     "apps.health",
     "apps.automation",
     "apps.permissions",
+    "apps.ingestion",
 ]
 MIDDLEWARE = [
     "packages.logging.middleware.CorrelationMiddleware",
@@ -92,8 +93,11 @@ CELERY_RESULT_BACKEND_TRANSPORT_OPTIONS = {"socket_connect_timeout": 2, "socket_
 CELERY_RESULT_EXPIRES = 3600
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
 CELERY_BEAT_SCHEDULE = {
-    "foundation-heartbeat": {"task": "apps.automation.tasks.heartbeat", "schedule": 30.0}
+    "foundation-heartbeat": {"task": "apps.automation.tasks.heartbeat", "schedule": 30.0},
+    "recover-sources": {"task": "apps.ingestion.tasks.recover_sources", "schedule": 300.0},
 }
+STORAGE_MAX_BYTES = env.int("STORAGE_MAX_BYTES", default=10 * 1024**3)
+MAX_UPLOAD_BYTES = env.int("MAX_UPLOAD_BYTES", default=1024**3)
 STORAGE_ROOT = Path(env("STORAGE_ROOT", default=str(BASE_DIR / "storage")))
 LOGGING = {
     "version": 1,
