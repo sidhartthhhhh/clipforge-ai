@@ -1,10 +1,18 @@
 from django.contrib.auth.views import LoginView, LogoutView
-from django.urls import path
+from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
+from rest_framework.routers import SimpleRouter
 
 from apps.health.views import live, ready, system_status
+from apps.permissions.views import AuditEventViewSet, CreatorViewSet, ReusePermissionViewSet
+
+router = SimpleRouter()
+router.register("creators", CreatorViewSet)
+router.register("permissions", ReusePermissionViewSet)
+router.register("audit", AuditEventViewSet)
 
 urlpatterns = [
+    path("api/v1/", include(router.urls)),
     path("accounts/login/", LoginView.as_view(), name="login"),
     path("accounts/logout/", LogoutView.as_view(), name="logout"),
     path("api/v1/health/live/", live),
