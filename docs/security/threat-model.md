@@ -17,7 +17,8 @@ model output/orchestrator and future platform upload. Only a trusted local opera
 | Supply chain | Lockfiles, CI audits/Gitleaks/Trivy | Review updates and promote immutable container digests |
 
 Logs deliberately omit arbitrary messages and exception text because payloads/credentials
-may appear there. Event names, logger, level, exception class and correlation ID remain.
+may appear there. Timestamps, event names, logger, level, exception class, traceback code
+locations (file, line, function; never source text or values) and correlation ID remain.
 Debugging should use controlled local reproduction, never turn on payload logging in production.
 
 Production defaults disable debug, require explicit hosts and strong secret length, enforce
