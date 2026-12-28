@@ -4,6 +4,7 @@ import os
 import shutil
 import stat
 import tempfile
+import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import BinaryIO, Protocol
@@ -92,6 +93,23 @@ class LocalStorage:
                     raise ValueError("Stream size does not match declared size")
                 os.replace(temp, path)
         return self.stat(key)
+
+    def delete(self, key: str) -> None:
+        path = self.resolve(key)
+        if path.is_dir():
+            raise ValueError("Refusing to delete a directory")
+        path.unlink(missing_ok=True)
+
+    def purge_temporary(self, older_than_seconds: int) -> int:
+        """Remove working directories abandoned by killed processes."""
+        cutoff = time.time() - older_than_seconds
+        removed = 0
+        for entry in self.resolve("temporary").iterdir():
+            if entry.is_symlink() or not entry.is_dir() or entry.stat().st_mtime >= cutoff:
+                continue
+            shutil.rmtree(entry, ignore_errors=True)
+            removed += 1
+        return removed
 
     @contextmanager
     def temporary(self):

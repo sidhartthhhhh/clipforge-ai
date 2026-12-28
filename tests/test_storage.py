@@ -46,3 +46,22 @@ def test_put_stream_size_mismatch_keeps_existing_file(tmp_path, declared):
         store.put_stream("raw/video.bin", io.BytesIO(b"new"), declared)
     assert store.resolve("raw/video.bin").read_bytes() == b"original"
     assert not list(store.resolve("temporary").iterdir())
+
+
+def test_delete_is_idempotent_and_refuses_directories(tmp_path):
+    store = LocalStorage(tmp_path, reserve_bytes=0)
+    store.put("clips/a.mp4", b"x")
+    store.delete("clips/a.mp4")
+    store.delete("clips/a.mp4")
+    for key in ("clips", "../outside"):
+        with pytest.raises(ValueError):
+            store.delete(key)
+
+
+def test_purge_temporary_keeps_recent_work(tmp_path):
+    store = LocalStorage(tmp_path, reserve_bytes=0)
+    for name in ("old", "new"):
+        store.resolve(f"temporary/{name}").mkdir()
+    os.utime(store.resolve("temporary/old"), (1, 1))
+    assert store.purge_temporary(3600) == 1
+    assert [p.name for p in store.resolve("temporary").iterdir()] == ["new"]
