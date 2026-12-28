@@ -61,3 +61,21 @@ def test_media_timeout_is_below_task_limits():
         < settings.CELERY_TASK_SOFT_TIME_LIMIT
         < settings.CELERY_TASK_TIME_LIMIT
     )
+
+
+@pytest.mark.media
+def test_busy_footage_respects_the_bitrate_ceiling(tmp_path):
+    store = LocalStorage(tmp_path, reserve_bytes=0)
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi"]
+        + ["-i", "testsrc2=size=640x360:rate=60,noise=alls=60:allf=t"]
+        + ["-t", "3", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p"]
+        + [str(store.resolve("raw/busy.mp4"))],
+        check=True,
+        timeout=30,
+    )
+    result = VideoProcessor(store).render(
+        "raw/busy.mp4", "clips/busy.mp4", duration=3, layout="crop"
+    )
+    # Three seconds plus one buffer at 12 Mbit/s, with a small container allowance.
+    assert result["size"] < 4 * 12_000_000 / 8 * 1.05
