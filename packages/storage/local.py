@@ -7,10 +7,14 @@ import tempfile
 import time
 from contextlib import contextmanager
 from pathlib import Path
-from typing import BinaryIO, Protocol
+from typing import Protocol
 
 CATEGORIES = ("raw", "temporary", "audio", "transcripts", "clips", "exports", "thumbnails")
 CHUNK_BYTES = 1024**2
+
+
+class ReadableStream(Protocol):
+    def read(self, size: int, /) -> bytes: ...
 
 
 class Storage(Protocol):
@@ -70,7 +74,7 @@ class LocalStorage:
     def put(self, key: str, data: bytes) -> dict:
         return self.put_stream(key, io.BytesIO(data), len(data))
 
-    def put_stream(self, key: str, stream: BinaryIO, size: int) -> dict:
+    def put_stream(self, key: str, stream: ReadableStream, size: int) -> dict:
         """Atomically store exactly `size` bytes without holding the content in memory."""
         # Single-host advisory lock serializes quota checks and adapter writes.
         import fcntl
