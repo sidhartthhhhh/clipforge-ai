@@ -4,6 +4,8 @@ from uuid import uuid4
 from celery import Task, shared_task
 from django.conf import settings
 from redis import Redis
+from redis.exceptions import ConnectionError as RedisConnectionError
+from redis.exceptions import TimeoutError as RedisTimeoutError
 
 from packages.logging.formatters import correlation_id
 
@@ -11,7 +13,8 @@ logger = logging.getLogger(__name__)
 
 
 class CorrelatedTask(Task):
-    autoretry_for = (ConnectionError,)
+    # redis-py errors do not inherit from the builtin ConnectionError/TimeoutError.
+    autoretry_for = (ConnectionError, RedisConnectionError, RedisTimeoutError)
     retry_backoff = True
     retry_jitter = True
     retry_backoff_max = 30

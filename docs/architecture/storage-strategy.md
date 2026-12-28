@@ -8,7 +8,8 @@ normal completion and exceptions. Crashes may leave files; a future reconciler m
 only expired unreferenced artifacts, never delete by an arbitrary user-supplied path.
 
 Defaults: 10 GiB adapter limit and 512 MiB free-space reserve, configurable constructor
-arguments. Media output is capped at 100 MiB and runtime at 60 seconds by default.
+arguments. Media output is capped at 100 MiB and each media process at 40
+seconds by default, below Celery's 50-second soft limit. Longer renders need both limits raised.
 The adapter is for a trusted single-host service account; hostile local writers can race
 symlinks, and writes outside the adapter bypass accounting. Future concurrent render jobs
 need filesystem quotas or reservation records before scaling beyond one worker.

@@ -6,6 +6,9 @@ from pathlib import Path
 
 from packages.storage.local import LocalStorage
 
+# Below CELERY_TASK_SOFT_TIME_LIMIT so FFmpeg stops cleanly before Celery ends the task.
+DEFAULT_TIMEOUT_SECONDS = 40
+
 
 class MediaError(RuntimeError):
     pass
@@ -13,7 +16,10 @@ class MediaError(RuntimeError):
 
 class VideoProcessor:
     def __init__(
-        self, storage: LocalStorage, timeout: int = 60, max_output_bytes: int = 100 * 1024**2
+        self,
+        storage: LocalStorage,
+        timeout: int = DEFAULT_TIMEOUT_SECONDS,
+        max_output_bytes: int = 100 * 1024**2,
     ):
         if timeout <= 0 or max_output_bytes <= 0:
             raise ValueError("Invalid media limits")
@@ -136,6 +142,8 @@ class VideoProcessor:
                 ]
             args += ["-fs", str(self.max_output_bytes), str(output)]
             self.run(args)
-            if output.stat().st_size >= self.max_output_bytes:
+            size = output.stat().st_size
+            if size >= self.max_output_bytes:
                 raise MediaError("Output exceeded size limit")
-            return self.storage.put(destination, output.read_bytes())
+            with output.open("rb") as stream:
+                return self.storage.put_stream(destination, stream, size)

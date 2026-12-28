@@ -6,7 +6,7 @@ model output/orchestrator and future platform upload. Only a trusted local opera
 
 | Threat | Current control | Residual / next step |
 |---|---|---|
-| Operational data exposure | Staff-only status/schema/docs; aggregate public health | Add operator sign-in UI and audit access |
+| Operational data exposure | Staff-only status/schema/docs; aggregate public health | Audit operator access |
 | Secret leakage | Generated private .env, ignore rules, allowlisted structured logs | Add secret rotation and encrypted OAuth envelope storage |
 | Path traversal | Canonical root validation, symlink escape tests | Root must not be writable by hostile users; filesystem isolation |
 | Command injection | Fixed argument arrays, no shell, local protocols only | FFmpeg decoder vulnerabilities require patched sandboxed containers |
@@ -17,7 +17,8 @@ model output/orchestrator and future platform upload. Only a trusted local opera
 | Supply chain | Lockfiles, CI audits/Gitleaks/Trivy | Review updates and promote immutable container digests |
 
 Logs deliberately omit arbitrary messages and exception text because payloads/credentials
-may appear there. Event names, logger, level, exception class and correlation ID remain.
+may appear there. Timestamps, event names, logger, level, exception class, traceback code
+locations (file, line, function; never source text or values) and correlation ID remain.
 Debugging should use controlled local reproduction, never turn on payload logging in production.
 
 Production defaults disable debug, require explicit hosts and strong secret length, enforce

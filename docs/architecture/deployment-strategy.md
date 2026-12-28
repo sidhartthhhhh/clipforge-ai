@@ -26,4 +26,5 @@ must include actual pulls/builds. Local restart policies do not constitute high 
 Production needs TLS reverse proxy with body/rate limits, explicit hosts/origins, secret
 injection, backups, monitoring, image digest promotion, private networking and shared object
 storage. No cloud resources are provisioned. Do not trust forwarded TLS headers unless a
-trusted proxy strips client-provided headers. Only one Beat scheduler may run.
+trusted proxy strips client-provided headers. Behind such a proxy, set
+TRUST_PROXY_TLS_HEADER=true so forwarded HTTPS requests are not redirected in a loop. Only one Beat scheduler may run.

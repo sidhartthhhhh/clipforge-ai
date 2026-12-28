@@ -1,9 +1,10 @@
 import subprocess
 
 import pytest
+from django.conf import settings
 
 from packages.storage.local import LocalStorage
-from packages.video.processing import VideoProcessor
+from packages.video.processing import DEFAULT_TIMEOUT_SECONDS, VideoProcessor
 
 
 @pytest.mark.media
@@ -48,3 +49,11 @@ def test_synthetic_media(tmp_path):
     with pytest.raises(ValueError):
         processor.render("raw/test.mp4", "clips/bad.mp4", start=-1)
     assert not list(store.resolve("temporary").iterdir())
+
+
+def test_media_timeout_is_below_task_limits():
+    assert (
+        DEFAULT_TIMEOUT_SECONDS
+        < settings.CELERY_TASK_SOFT_TIME_LIMIT
+        < settings.CELERY_TASK_TIME_LIMIT
+    )
