@@ -1,0 +1,18 @@
+# TLS certificates are obtained and renewed automatically for DOMAIN.
+{$DOMAIN} {
+	encode zstd gzip
+	request_body {
+		max_size {$MAX_REQUEST_BYTES:1074790400}
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy same-origin
+		-Server
+	}
+	# Caddy replaces client-supplied X-Forwarded-* headers, which the API relies on.
+	@api path /api/* /accounts/*
+	reverse_proxy @api backend:8000
+	reverse_proxy frontend:3000
+}
