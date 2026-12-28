@@ -23,6 +23,8 @@ Health checks gate migrations and API startup; migration service must complete b
 worker/Beat/API. Application containers are non-root. Images support ARM64; verification
 must include actual pulls/builds. Local restart policies do not constitute high availability.
 
+See [the launch guide](../operations/launch.md) for the single-server production stack.
+
 Production needs TLS reverse proxy with body/rate limits, explicit hosts/origins, secret
 injection, backups, monitoring, image digest promotion, private networking and shared object
 storage. No cloud resources are provisioned. Do not trust forwarded TLS headers unless a
