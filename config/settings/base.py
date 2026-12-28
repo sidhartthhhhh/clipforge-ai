@@ -22,6 +22,7 @@ INSTALLED_APPS = [
     "apps.core",
     "apps.health",
     "apps.automation",
+    "apps.permissions",
 ]
 MIDDLEWARE = [
     "packages.logging.middleware.CorrelationMiddleware",
@@ -53,6 +54,8 @@ REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAdminUser"],
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.LimitOffsetPagination",
+    "PAGE_SIZE": 50,
     "EXCEPTION_HANDLER": "apps.core.errors.exception_handler",
 }
 SPECTACULAR_SETTINGS = {
