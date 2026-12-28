@@ -42,9 +42,13 @@ def test_synthetic_media(tmp_path):
     assert any(s["codec_type"] == "audio" for s in metadata["streams"])
     processor.render("raw/test.mp4", "clips/trim.mp4", duration=1)
     assert float(processor.metadata("clips/trim.mp4")["format"]["duration"]) < 1.2
-    processor.render("raw/test.mp4", "exports/vertical.mp4", duration=1, vertical=True)
-    stream = processor.metadata("exports/vertical.mp4")["streams"][0]
-    assert (stream["width"], stream["height"]) == (360, 640)
+    for layout in ("crop", "pad"):
+        key = f"exports/{layout}.mp4"
+        processor.render("raw/test.mp4", key, duration=1, layout=layout)
+        stream = processor.metadata(key)["streams"][0]
+        assert (stream["width"], stream["height"]) == (1080, 1920)
+    with pytest.raises(ValueError, match="layout"):
+        processor.render("raw/test.mp4", "clips/bad.mp4", layout="unknown")
     assert processor.render("raw/test.mp4", "thumbnails/test.jpg", thumbnail=True)["size"] > 0
     with pytest.raises(ValueError):
         processor.render("raw/test.mp4", "clips/bad.mp4", start=-1)
