@@ -20,5 +20,6 @@ flowchart LR
 Implemented apps: core, health, automation. Shared packages: configuration, logging,
 storage, video, AI. See ADRs for alternatives and trade-offs. Future worker topology must
 avoid two different hosts interpreting the same local path differently; use object keys.
-Detailed health/schema/docs require Django staff session authentication. No sign-in UI yet.
+Detailed health/schema/docs require Django staff session authentication. Operators sign in at
+/accounts/login/.
 Public endpoints reveal only aggregate readiness and liveness.
