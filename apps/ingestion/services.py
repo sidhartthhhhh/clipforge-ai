@@ -3,6 +3,7 @@ from pathlib import Path
 
 from django.core.files.uploadedfile import UploadedFile
 from django.db import IntegrityError, transaction
+from django.db.models import ProtectedError
 
 from apps.core.errors import Conflict
 from apps.ingestion.models import SourceVideo
@@ -44,8 +45,11 @@ def ingest(permission: ReusePermission, title: str, upload: UploadedFile, actor)
 
 def delete_source(source: SourceVideo, actor) -> None:
     storage = media_storage()
-    with transaction.atomic():
-        record("source_deleted", source, actor, sha256=source.sha256)
-        key = source.storage_key
-        source.delete()
-        transaction.on_commit(lambda: storage.delete(key))
+    try:
+        with transaction.atomic():
+            record("source_deleted", source, actor, sha256=source.sha256)
+            key = source.storage_key
+            source.delete()
+            transaction.on_commit(lambda: storage.delete(key))
+    except ProtectedError:
+        raise Conflict("source_has_clips") from None
