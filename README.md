@@ -11,6 +11,21 @@ Native Apple Silicon inference stays separate from Linux containers. See
 [architecture](docs/architecture/system-architecture.md), [ADRs](docs/architecture/decisions)
 and [verification](docs/phases/phase-0-verification.md).
 
+![ClipForge AI: three vertical clips made from sample footage](docs/images/cover.jpg)
+
+## Screenshots
+
+**Clip preview:** a finished vertical clip, ready to download.
+
+![A finished clip playing in the clip studio](docs/images/clip-preview.jpg)
+
+| Clip studio | Source library |
+| --- | --- |
+| ![Form for creating a clip, with finished clips below](docs/images/clip-studio.jpg) | ![Creators, permissions and uploaded videos](docs/images/source-library.jpg) |
+
+[Watch a sample clip](docs/images/sample-clip.mp4) produced by the app. The screenshots and clip use
+original generated footage, not real gameplay.
+
 ## Prerequisites and installation
 
 Python 3.12, uv, Node 22.23.1+, npm, Docker Desktop with ARM64 support on Apple Silicon,
