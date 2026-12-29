@@ -9,6 +9,16 @@ from packages.storage.local import LocalStorage
 # Below CELERY_TASK_SOFT_TIME_LIMIT so FFmpeg stops cleanly before Celery ends the task.
 DEFAULT_TIMEOUT_SECONDS = 40
 
+# Vertical layouts target 1080x1920: "crop" fills the frame, "pad" keeps the whole picture.
+LAYOUT_FILTERS = {
+    "original": "",
+    "crop": "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1",
+    "pad": (
+        "scale=1080:1920:force_original_aspect_ratio=decrease,"
+        "pad=1080:1920:(ow-iw)/2:(oh-ih)/2,setsar=1"
+    ),
+}
+
 
 class MediaError(RuntimeError):
     pass
@@ -83,7 +93,7 @@ class VideoProcessor:
         *,
         start: float = 0,
         duration: float = 5,
-        vertical: bool = False,
+        layout: str = "original",
         thumbnail: bool = False,
     ) -> dict:
         if (
@@ -92,6 +102,8 @@ class VideoProcessor:
             or not 0 < duration <= 60
         ):
             raise ValueError("Invalid trim interval")
+        if layout not in LAYOUT_FILTERS:
+            raise ValueError("Unknown layout")
         metadata = self.validate(source)
         if start + (0 if thumbnail else duration) > float(metadata["format"]["duration"]):
             raise ValueError("Trim exceeds source duration")
@@ -129,17 +141,23 @@ class VideoProcessor:
                     "-c:v",
                     "libx264",
                     "-preset",
-                    "ultrafast",
+                    "superfast",
+                    # 60 seconds at this ceiling stays below the default output size limit.
+                    "-maxrate",
+                    "12M",
+                    "-bufsize",
+                    "12M",
+                    "-fpsmax",
+                    "60",
                     "-c:a",
                     "aac",
                     "-pix_fmt",
                     "yuv420p",
+                    "-movflags",
+                    "+faststart",
                 ]
-            if vertical:
-                args += [
-                    "-vf",
-                    "scale=360:640:force_original_aspect_ratio=decrease,pad=360:640:(ow-iw)/2:(oh-ih)/2,setsar=1",
-                ]
+            if LAYOUT_FILTERS[layout]:
+                args += ["-vf", LAYOUT_FILTERS[layout]]
             args += ["-fs", str(self.max_output_bytes), str(output)]
             self.run(args)
             size = output.stat().st_size

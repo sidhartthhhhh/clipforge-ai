@@ -20,3 +20,4 @@ staticfiles/
 celerybeat-schedule*
 reports/
 .DS_Store
+backups/

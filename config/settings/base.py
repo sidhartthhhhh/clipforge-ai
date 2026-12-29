@@ -22,6 +22,9 @@ INSTALLED_APPS = [
     "apps.core",
     "apps.health",
     "apps.automation",
+    "apps.permissions",
+    "apps.ingestion",
+    "apps.rendering",
 ]
 MIDDLEWARE = [
     "packages.logging.middleware.CorrelationMiddleware",
@@ -32,6 +35,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
 ]
+TRUST_PROXY_HEADERS = False
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
 DATABASES = {"default": env.db("DATABASE_URL")}
@@ -40,6 +44,14 @@ if DATABASES["default"]["ENGINE"] != "django.db.backends.postgresql":
 DATABASES["default"]["OPTIONS"] = {"connect_timeout": 2, "options": "-c statement_timeout=30000"}
 DATABASES["default"]["CONN_MAX_AGE"] = 0
 REDIS_URL = env("REDIS_URL")
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": REDIS_URL,
+        "KEY_PREFIX": "clipforge",
+        "OPTIONS": {"socket_connect_timeout": 2, "socket_timeout": 2},
+    }
+}
 USE_TZ = True
 TIME_ZONE = "UTC"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -53,6 +65,8 @@ REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAdminUser"],
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.LimitOffsetPagination",
+    "PAGE_SIZE": 50,
     "EXCEPTION_HANDLER": "apps.core.errors.exception_handler",
 }
 SPECTACULAR_SETTINGS = {
@@ -89,8 +103,12 @@ CELERY_RESULT_BACKEND_TRANSPORT_OPTIONS = {"socket_connect_timeout": 2, "socket_
 CELERY_RESULT_EXPIRES = 3600
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
 CELERY_BEAT_SCHEDULE = {
-    "foundation-heartbeat": {"task": "apps.automation.tasks.heartbeat", "schedule": 30.0}
+    "foundation-heartbeat": {"task": "apps.automation.tasks.heartbeat", "schedule": 30.0},
+    "recover-sources": {"task": "apps.ingestion.tasks.recover_sources", "schedule": 300.0},
+    "recover-clips": {"task": "apps.rendering.tasks.recover_clips", "schedule": 300.0},
 }
+STORAGE_MAX_BYTES = env.int("STORAGE_MAX_BYTES", default=10 * 1024**3)
+MAX_UPLOAD_BYTES = env.int("MAX_UPLOAD_BYTES", default=1024**3)
 STORAGE_ROOT = Path(env("STORAGE_ROOT", default=str(BASE_DIR / "storage")))
 LOGGING = {
     "version": 1,
@@ -119,7 +137,7 @@ TEMPLATES = [
 ]
 
 LOGIN_URL = "/accounts/login/"
-LOGIN_REDIRECT_URL = "/api/docs/"
+LOGIN_REDIRECT_URL = env("LOGIN_REDIRECT_URL", default="http://localhost:3000/")
 LOGOUT_REDIRECT_URL = "/accounts/login/"
 
 SESSION_COOKIE_HTTPONLY = True

@@ -1,4 +1,4 @@
-# Phase 0 threat model
+# Threat model
 
 Assets: permission evidence, future OAuth tokens, raw footage, generated output, database,
 API session and local host. Trust boundaries: browser/API, Redis/worker, subprocess/media,
@@ -28,10 +28,15 @@ findings are reported, not ignored to turn CI green. Review SECURITY.md for disc
 ## Evidence and attacker model
 
 Reviewed locally against the working tree (not an independent security audit).
-`config/urls.py` exposes only health and documentation routes. `apps/health/views.py`
+`config/urls.py` exposes health, session and login routes; everything else is staff-only. `apps/health/views.py`
 enforces AllowAny on aggregate probes and IsAdminUser on system details; Django session
 middleware owns authentication. A remote caller without a staff session can probe aggregate
-availability but cannot read worker/dependency details. No media upload endpoint exists.
+availability but cannot read worker/dependency details.
+
+Uploads (`POST /api/v1/sources/`) require a staff session and CSRF token, an eligible permission,
+an allowlisted suffix and a bounded size. Client filenames never become paths. Rights are checked
+at upload, clip request, render start and download. Failed logins are limited per address and
+username; the counter needs Redis, and login fails closed when Redis is unavailable.
 
 `packages/storage/local.py:LocalStorage.resolve/put` is a library boundary, not a network
 API. Callers supply relative keys; application-owned filesystem permissions are a prerequisite.

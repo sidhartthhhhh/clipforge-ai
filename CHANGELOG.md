@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.0 — unreleased
+
+- Add creators, reuse permissions with revocation, and an append-only audit history.
+- Add source uploads with validation, duplicate detection and size limits.
+- Add background clip rendering (1080x1920 crop or pad, or original shape) with retries,
+  recovery of lost jobs, previews and downloads. Rights are rechecked at every step.
+- Add source library and clip studio pages, sign-in state and sign-out.
+- Limit failed logins per address and username.
+- Add a production Compose stack with automatic HTTPS, plus backup and restore scripts.
+- Build a minimal FFmpeg from Debian's signed source, removing all critical image findings.
+  The scanner cannot see this build; see docs/security/vulnerability-policy.md.
+
 ## Phase 0.2 hardening — unreleased
 
 - Upgrade Django to 5.2.20, resolving seven published advisories.

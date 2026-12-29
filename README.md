@@ -1,8 +1,10 @@
 # ClipForge AI
 
-A local-first foundation for autonomous **authorized** gaming content creation. Phase 0
-implements infrastructure, health, worker demonstrations, safe media helpers and a status
-dashboard. Discovery, highlight ranking, OAuth and publishing are future work.
+A self-hosted studio for turning **authorized** gameplay footage into vertical clips. Record a
+creator's permission, upload their video, choose a moment, and download a 1080x1920 clip.
+
+Not implemented: automatic highlight detection, transcription, subtitles, content discovery,
+OAuth and publishing. Clips are downloaded and posted by hand.
 
 Django 5.2 LTS + DRF → PostgreSQL / Redis → Celery queues, with a Next.js dashboard.
 Native Apple Silicon inference stays separate from Linux containers. See
@@ -34,6 +36,10 @@ then sign in at http://localhost:8000/accounts/login/ using the same hostname as
 dashboard. Credentialed API requests reuse that staff session. Logout requires a CSRF-protected
 POST to /accounts/logout/. The dashboard shows operational data as restricted until login.
 
+## Production
+
+Follow the [launch guide](docs/operations/launch.md) for a single server with automatic HTTPS.
+
 ## Native development
 
 ```sh
@@ -61,6 +67,8 @@ For optional transcription setup and the pending real-model smoke test, see
 | make lint / format / typecheck | Python and frontend checks |
 | make check | Quality, unit/media tests and production frontend build |
 | make smoke | Actual queued execution, retry, failure and fresh Beat heartbeat |
+| scripts/smoke_studio.py | Whole clip workflow over HTTP; disposable data only |
+| scripts/backup.sh / restore.sh | Back up or restore the database and media |
 | make security | Dependency audits; findings fail the command |
 
 CI adds Docker builds, Compose smoke, Gitleaks and Trivy with report artifacts. Hosted CI
@@ -93,6 +101,5 @@ quotas. One Beat instance only. Native solo workers need external process superv
 hard inference deadlines. SSE/WebSocket live updates are deferred; dashboard polls every
 30 seconds. No fabricated content metrics are displayed.
 
-[Roadmap](docs/architecture/development-roadmap.md) starts with permission records and
-authorized sources. [Compliance](docs/architecture/content-compliance.md) and
+[Roadmap](docs/architecture/development-roadmap.md) lists what is done and what is next. [Compliance](docs/architecture/content-compliance.md) and
 [publishing design](docs/architecture/automation-design.md) must guide later work.

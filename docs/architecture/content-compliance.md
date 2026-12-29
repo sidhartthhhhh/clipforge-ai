@@ -12,8 +12,10 @@ Public visibility does not authorize downloading or redistribution. Never bypass
 authentication, rate limits or platform restrictions. Copyright permission and YouTube
 monetization eligibility are separate gates; transformative additions do not guarantee either.
 
-No permissions engine or platform connector is implemented in Phase 0. This is a design,
-not a legal clearance. Platform rules and evidence review must be revalidated before launch.
+Implemented: recorded evidence, rights holder, derivative/commercial flags, start and expiry,
+revocation and an audit history. Eligibility is checked at upload, clip request, render start and
+download. Evidence is entered by the operator and is not verified by the software. Geographic
+limits, disputes and platform connectors are not implemented. This is not legal clearance. Platform rules and evidence review must be revalidated before launch.
 
 Official policy references: https://www.youtube.com/t/terms and
 https://support.google.com/youtube/answer/1311392 (monetization policies).

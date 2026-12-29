@@ -6,6 +6,7 @@
   --muted: #596c68;
   --line: #dce4e1;
   --accent: #087f66;
+  --danger: #b3261e;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -16,6 +17,7 @@
     --muted: #a2b6af;
     --line: #2b3c36;
     --accent: #77dfb9;
+    --danger: #ffb4ab;
     color-scheme: dark;
   }
 }
@@ -26,6 +28,7 @@
   --muted: #596c68;
   --line: #dce4e1;
   --accent: #087f66;
+  --danger: #b3261e;
   color-scheme: light;
 }
 :root[data-theme="dark"] {
@@ -35,6 +38,7 @@
   --muted: #a2b6af;
   --line: #2b3c36;
   --accent: #77dfb9;
+  --danger: #ffb4ab;
   color-scheme: dark;
 }
 * {
@@ -194,7 +198,96 @@ dt {
 dd {
   margin: 0 0 12px;
 }
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 16px;
+}
+.panel + .panel,
+.error + .panel {
+  margin-top: 16px;
+}
+.columns .panel {
+  margin-top: 0;
+}
+.form label {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+  font-weight: 600;
+}
+.form label.check {
+  display: flex;
+  align-items: center;
+}
+.form input:not([type="checkbox"]),
+.form select,
+.form textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+}
+.primary {
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 700;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.panel .error,
+.error {
+  color: var(--danger);
+  margin: 0 0 12px;
+}
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rows li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 16px;
+  align-items: start;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.rows p {
+  margin: 2px 0;
+  overflow-wrap: anywhere;
+}
+.rows video {
+  display: block;
+  max-height: 60vh;
+  max-width: 100%;
+  margin-top: 12px;
+}
+.actions,
+.account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+ol {
+  list-style: decimal;
+  padding-left: 22px;
+}
 @media (max-width: 800px) {
+  .rows li {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    justify-items: start;
+  }
   .shell {
     grid-template-columns: 1fr;
   }
@@ -210,6 +303,7 @@ dd {
   }
   nav {
     display: flex;
+    flex-wrap: wrap;
     margin: 0;
   }
   .cards {

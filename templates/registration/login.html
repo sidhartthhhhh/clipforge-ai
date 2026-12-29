@@ -60,7 +60,11 @@
         <h1>ClipForge AI</h1>
         <p>Sign in to your workspace.</p>
 
-        {% if form.errors %}
+        {% if throttled %}
+            <div class="error" role="alert">
+                Too many failed attempts. Try again in 15 minutes.
+            </div>
+        {% elif form.errors %}
             <div class="error" role="alert">
                 Invalid username or password.
             </div>
