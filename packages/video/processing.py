@@ -9,9 +9,13 @@ from packages.storage.local import LocalStorage
 # Below CELERY_TASK_SOFT_TIME_LIMIT so FFmpeg stops cleanly before Celery ends the task.
 DEFAULT_TIMEOUT_SECONDS = 40
 
+# Decimal times rarely add up exactly as floats: 1.1 + 2.2 is slightly more than 3.3.
+TIME_TOLERANCE_SECONDS = 0.001
+
 # Vertical layouts target 1080x1920: "crop" fills the frame, "pad" keeps the whole picture.
 LAYOUT_FILTERS = {
-    "original": "",
+    # H.264 with yuv420p needs even dimensions, so an odd edge loses one pixel.
+    "original": "crop=trunc(iw/2)*2:trunc(ih/2)*2",
     "crop": "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1",
     "pad": (
         "scale=1080:1920:force_original_aspect_ratio=decrease,"
@@ -22,6 +26,16 @@ LAYOUT_FILTERS = {
 
 class MediaError(RuntimeError):
     pass
+
+
+def exceeds_source(start: float, duration: float, source_duration: float) -> bool:
+    return start + duration > source_duration + TIME_TOLERANCE_SECONDS
+
+
+def is_sideways(stream: dict) -> bool:
+    """Phones often store portrait video as landscape plus a quarter-turn instruction."""
+    rotation = next((d["rotation"] for d in stream.get("side_data_list", []) if "rotation" in d), 0)
+    return round(abs(float(rotation))) % 180 == 90
 
 
 class VideoProcessor:
@@ -66,7 +80,8 @@ class VideoProcessor:
                     "-protocol_whitelist",
                     "file,pipe",
                     "-show_entries",
-                    "format=duration,size:stream=codec_type,codec_name,width,height,sample_rate,channels",
+                    "format=duration,size:stream=codec_type,codec_name,width,height,sample_rate,channels"
+                    ":stream_side_data=rotation",
                     "-of",
                     "json",
                     str(path),
@@ -84,6 +99,9 @@ class VideoProcessor:
             0 < video.get("width", 0) <= 7680 and 0 < video.get("height", 0) <= 4320
         ):
             raise ValueError("Invalid video resolution")
+        if is_sideways(video):
+            # Report the size people see; FFmpeg applies the same turn when rendering.
+            video["width"], video["height"] = video["height"], video["width"]
         return data
 
     def render(
@@ -105,7 +123,9 @@ class VideoProcessor:
         if layout not in LAYOUT_FILTERS:
             raise ValueError("Unknown layout")
         metadata = self.validate(source)
-        if start + (0 if thumbnail else duration) > float(metadata["format"]["duration"]):
+        if exceeds_source(
+            start, 0 if thumbnail else duration, float(metadata["format"]["duration"])
+        ):
             raise ValueError("Trim exceeds source duration")
         if Path(destination).suffix != (".jpg" if thumbnail else ".mp4"):
             raise ValueError("Invalid output extension")
@@ -156,8 +176,7 @@ class VideoProcessor:
                     "-movflags",
                     "+faststart",
                 ]
-            if LAYOUT_FILTERS[layout]:
-                args += ["-vf", LAYOUT_FILTERS[layout]]
+            args += ["-vf", LAYOUT_FILTERS[layout]]
             args += ["-fs", str(self.max_output_bytes), str(output)]
             self.run(args)
             size = output.stat().st_size

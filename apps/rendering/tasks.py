@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from celery import shared_task
 from celery.exceptions import SoftTimeLimitExceeded
+from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
@@ -30,8 +31,7 @@ def render_clip(clip_id: str) -> str:
         return _finish(clip, status=Clip.Status.FAILED, failure_reason=reason)
 
     storage = media_storage()
-    video_key = f"clips/{clip.pk}-{clip.attempts}.mp4"
-    thumbnail_key = f"thumbnails/{clip.pk}-{clip.attempts}.jpg"
+    video_key, thumbnail_key = _attempt_keys(clip)
     try:
         processor = VideoProcessor(storage, timeout=PROCESS_LIMIT_SECONDS)
         stored = processor.render(
@@ -60,6 +60,11 @@ def render_clip(clip_id: str) -> str:
     return _finish(clip, status=Clip.Status.FAILED, failure_reason=failure)
 
 
+def _attempt_keys(clip: Clip) -> tuple[str, str]:
+    name = f"{clip.pk}-{clip.attempts}"
+    return f"clips/{name}.mp4", f"thumbnails/{name}.jpg"
+
+
 def _finish(clip: Clip, **changes) -> str:
     updated = Clip.objects.filter(
         pk=clip.pk, status=Clip.Status.RENDERING, attempts=clip.attempts
@@ -77,6 +82,27 @@ def _discard(*keys) -> None:
         media_storage().delete(key)
 
 
+def _recover(clip: Clip) -> bool:
+    """Requeue or fail one abandoned attempt. Return whether it should run again."""
+    exhausted = clip.attempts >= MAX_ATTEMPTS
+    changes = (
+        {"status": Clip.Status.FAILED, "failure_reason": "worker_lost"}
+        if exhausted
+        else {"status": Clip.Status.QUEUED}
+    )
+    with transaction.atomic():
+        updated = Clip.objects.filter(
+            pk=clip.pk, status=Clip.Status.RENDERING, attempts=clip.attempts
+        ).update(updated_at=timezone.now(), **changes)
+        if not updated:
+            return False
+        if exhausted:
+            record("clip_failed", clip, reason="worker_lost")
+    # A killed worker cannot clean up, and the next attempt writes to different names.
+    _discard(*_attempt_keys(clip))
+    return not exhausted
+
+
 @shared_task(base=CorrelatedTask)
 def recover_clips() -> int:
     """Requeue clips whose worker died or whose message was lost, with bounded attempts."""
@@ -84,15 +110,11 @@ def recover_clips() -> int:
     abandoned = Clip.objects.filter(
         status=Clip.Status.RENDERING, updated_at__lt=now - timedelta(seconds=HARD_LIMIT_SECONDS * 2)
     )
-    abandoned.filter(attempts__gte=MAX_ATTEMPTS).update(
-        status=Clip.Status.FAILED, failure_reason="worker_lost", updated_at=now
-    )
-    recovered = [str(pk) for pk in abandoned.values_list("pk", flat=True)[:100]]
+    recovered = [str(clip.pk) for clip in abandoned[:100] if _recover(clip)]
     waiting = Clip.objects.filter(
         status=Clip.Status.QUEUED, updated_at__lt=now - timedelta(minutes=30)
     )
     lost = [str(pk) for pk in waiting.values_list("pk", flat=True)[:100]]
-    abandoned.filter(pk__in=recovered).update(status=Clip.Status.QUEUED, updated_at=now)
     waiting.filter(pk__in=lost).update(updated_at=now)
     for identifier in recovered + lost:
         render_clip.delay(identifier)

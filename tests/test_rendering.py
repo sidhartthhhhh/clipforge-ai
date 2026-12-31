@@ -8,6 +8,7 @@ from rest_framework.test import APIClient
 
 from apps.ingestion.models import SourceVideo
 from apps.permissions.models import AuditEvent
+from apps.rendering import services
 from apps.rendering.models import Clip
 from apps.rendering.tasks import recover_clips, render_clip
 from packages.storage.media import media_storage
@@ -76,6 +77,26 @@ def test_invalid_definitions(api, source, changes, status, code):
     assert (response.status_code, response.json()["error"]["code"]) == (status, code)
 
 
+def test_clip_may_end_exactly_with_the_source(api, source):
+    SourceVideo.objects.update(duration=3.3)
+    assert request_clip(api, source, start=1.1, duration=2.2).status_code == 201
+    response = request_clip(api, source, start=1.11, duration=2.2)
+    assert response.json()["error"]["code"] == "clip_exceeds_source"
+
+
+def test_delete_removes_files_saved_after_the_clip_was_loaded(
+    api, staff, source, django_capture_on_commit_callbacks
+):
+    clip = Clip.objects.get(pk=request_clip(api, source).json()["id"])
+    media_storage().put("clips/late.mp4", b"late")
+    Clip.objects.update(status="READY", video_key="clips/late.mp4")
+    with django_capture_on_commit_callbacks(execute=True):
+        services.delete_clip(clip, staff)
+        services.delete_clip(clip, staff)
+    assert not list(media_storage().resolve("clips").iterdir())
+    assert AuditEvent.objects.filter(action="clip_deleted").count() == 1
+
+
 def test_duplicate_and_unready_sources_conflict(api, source):
     assert request_clip(api, source).status_code == 201
     assert request_clip(api, source).json()["error"]["code"] == "duplicate_clip"
@@ -142,6 +163,22 @@ def test_recovery_is_bounded(api, source):
         "FAILED",
         "QUEUED",
     ]
+
+
+@pytest.mark.parametrize(("attempts", "status", "failures"), [(1, "QUEUED", 0), (3, "FAILED", 1)])
+def test_recovery_cleans_up_after_a_lost_worker(api, source, attempts, status, failures):
+    identifier = request_clip(api, source).json()["id"]
+    keys = [f"clips/{identifier}-{attempts}.mp4", f"thumbnails/{identifier}-{attempts}.jpg"]
+    for key in keys:
+        media_storage().put(key, b"partial")
+    old = timezone.now() - timedelta(hours=2)
+    Clip.objects.update(status="RENDERING", attempts=attempts, updated_at=old)
+    with patch("apps.rendering.tasks.render_clip.delay"):
+        recover_clips()
+    assert Clip.objects.get().status == status
+    assert not any(media_storage().resolve(key).exists() for key in keys)
+    events = AuditEvent.objects.filter(action="clip_failed", details__reason="worker_lost")
+    assert events.count() == failures
 
 
 def test_broker_outage_does_not_lose_the_request(api, source, django_capture_on_commit_callbacks):

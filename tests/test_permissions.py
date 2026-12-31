@@ -64,6 +64,12 @@ def test_revocation_is_idempotent_and_keeps_first_reason(api, permission):
     assert AuditEvent.objects.filter(action="permission_revoked").count() == 1
 
 
+@pytest.mark.parametrize("identifier", ["not-a-uuid", "00000000-0000-0000-0000-000000000000"])
+def test_revoking_an_unknown_permission_is_not_found(api, identifier):
+    response = api.post(f"/api/v1/permissions/{identifier}/revoke/", {"reason": "x"}, format="json")
+    assert response.status_code == 404
+
+
 def test_permission_terms_cannot_be_edited_or_deleted(api, permission):
     url = f"/api/v1/permissions/{permission.pk}/"
     assert api.patch(url, {"allows_commercial_use": True}, format="json").status_code == 405
