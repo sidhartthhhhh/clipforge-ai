@@ -1,5 +1,4 @@
 from django.db import transaction
-from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
@@ -41,7 +40,7 @@ class ReusePermissionViewSet(AuditedViewSet):
     @extend_schema(request=RevokeSerializer, responses=ReusePermissionSerializer)
     @action(detail=True, methods=["post"])
     def revoke(self, request, pk=None):
-        permission = get_object_or_404(ReusePermission, pk=pk)
+        permission = self.get_object()
         body = RevokeSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         permission = services.revoke(permission.pk, body.validated_data["reason"], request.user)

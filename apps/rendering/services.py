@@ -7,6 +7,7 @@ from apps.ingestion.models import SourceVideo
 from apps.permissions.services import record
 from apps.rendering.models import Clip
 from packages.storage.media import media_storage
+from packages.video.processing import exceeds_source
 
 
 def _dispatch(clip: Clip) -> None:
@@ -24,7 +25,7 @@ def create_clip(actor, source: SourceVideo, **definition) -> Clip:
     require_allowed(source)
     if source.status != SourceVideo.Status.READY or source.duration is None:
         raise Conflict("source_not_ready")
-    if definition["start"] + definition["duration"] > source.duration:
+    if exceeds_source(definition["start"], definition["duration"], source.duration):
         raise Conflict("clip_exceeds_source")
     try:
         with transaction.atomic():
@@ -51,8 +52,13 @@ def retry_clip(clip: Clip, actor) -> Clip:
 
 def delete_clip(clip: Clip, actor) -> None:
     storage = media_storage()
-    keys = [key for key in (clip.video_key, clip.thumbnail_key) if key]
     with transaction.atomic():
+        # Read again under a lock: rendering may have just finished and saved its files.
+        current = Clip.objects.select_for_update().filter(pk=clip.pk).first()
+        if current is None:
+            return
+        clip = current
+        keys = [key for key in (clip.video_key, clip.thumbnail_key) if key]
         record("clip_deleted", clip, actor, sha256=clip.sha256)
         clip.delete()
         for key in keys:
