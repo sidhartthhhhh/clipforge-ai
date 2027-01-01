@@ -91,6 +91,8 @@ def main():
         "POST", "/api/v1/sources/", body, f"multipart/form-data; boundary={boundary}"
     )
     client.wait_ready(f"/api/v1/sources/{source['id']}/")
+    piece = client.request("GET", f"/api/v1/sources/{source['id']}/video/", Range="bytes=4-7")
+    assert piece == b"ftyp", "Source video cannot be played in pieces"
     clip = client.post("/api/v1/clips/", source=source["id"], title=name, start=1, duration=3)
     path = f"/api/v1/clips/{clip['id']}/"
     ready = client.wait_ready(path)

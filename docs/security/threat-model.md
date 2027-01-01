@@ -38,6 +38,10 @@ an allowlisted suffix and a bounded size. Client filenames never become paths. R
 at upload, clip request, render start and download. Failed logins are limited per address and
 username; the counter needs Redis, and login fails closed when Redis is unavailable.
 
+Source playback (`GET /api/v1/sources/{id}/video/`) requires a staff session and a validated
+source, and rechecks the permission on every request. Range replies are limited to 4 MiB, so
+one viewer cannot hold a server thread for a whole file. Responses are private and not cached.
+
 `packages/storage/local.py:LocalStorage.resolve/put` is a library boundary, not a network
 API. Callers supply relative keys; application-owned filesystem permissions are a prerequisite.
 An attacker who can already replace files as the service UID is not isolated from that service.
