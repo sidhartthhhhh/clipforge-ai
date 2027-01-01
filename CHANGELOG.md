@@ -6,6 +6,8 @@
 - Add source uploads with validation, duplicate detection and size limits.
 - Add background clip rendering (1080x1920 crop or pad, or original shape) with retries,
   recovery of lost jobs, previews and downloads. Rights are rechecked at every step.
+- Play source videos in the clip studio and mark the start and end while watching.
+- Update dashboard development packages to resolve three published advisories.
 - Add source library and clip studio pages, sign-in state and sign-out.
 - Limit failed logins per address and username.
 - Add a production Compose stack with automatic HTTPS, plus backup and restore scripts.

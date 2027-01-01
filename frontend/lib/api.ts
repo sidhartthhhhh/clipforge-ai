@@ -67,6 +67,7 @@ const messages: Record<string, string> = {
   clip_exceeds_source: "The clip ends after the video does.",
   duplicate_clip: "An identical clip already exists.",
   invalid_media: "The file is not a supported video.",
+  file_missing: "The video file is missing from storage.",
   render_failed: "Rendering failed.",
   render_timeout: "Rendering took too long.",
   worker_lost: "Rendering was interrupted too many times.",
