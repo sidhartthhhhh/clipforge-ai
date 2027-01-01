@@ -282,6 +282,36 @@ button:disabled {
   border-radius: 6px;
   background: #000;
 }
+.captions {
+  margin-top: 12px;
+}
+.captions summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.captions ol {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+}
+.captions li {
+  display: grid;
+  grid-template-columns: 60px 1fr;
+  gap: 10px;
+  align-items: center;
+  padding: 4px 0;
+  border: 0;
+}
+.captions input {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+}
 .actions,
 .account {
   display: flex;

@@ -1,10 +1,13 @@
 # ClipForge AI
 
 A self-hosted studio for turning **authorized** gameplay footage into vertical clips. Record a
-creator's permission, upload their video, choose a moment, and download a 1080x1920 clip.
+creator's permission, upload their video, choose a moment, add captions, and download a
+1080x1920 clip.
 
-Not implemented: automatic highlight detection, transcription, subtitles, content discovery,
-OAuth and publishing. Clips are downloaded and posted by hand.
+Automatic captions need the optional speech model on an Apple Silicon Mac; see
+[workers](workers/README.md). They are not available in the Docker setup.
+
+Not implemented: automatic highlight detection, content discovery, OAuth and publishing. Clips are downloaded and posted by hand.
 
 Django 5.2 LTS + DRF → PostgreSQL / Redis → Celery queues, with a Next.js dashboard.
 Native Apple Silicon inference stays separate from Linux containers. See
@@ -67,7 +70,7 @@ cd frontend && npm run dev
 
 Stop Compose API/frontend before binding the same ports natively. Native DB/Redis ports
 are localhost:5433/6380. Default Compose exposes neither database nor broker.
-For optional transcription setup and the pending real-model smoke test, see
+For automatic captions, see
 [workers](workers/README.md). No automatic model downloads or paid API calls.
 
 ## Commands and tests

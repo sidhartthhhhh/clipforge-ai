@@ -10,7 +10,7 @@ from packages.storage.media import media_storage
 from packages.video.processing import exceeds_source
 
 
-def _dispatch(clip: Clip) -> None:
+def dispatch(clip: Clip) -> None:
     from apps.rendering.tasks import render_clip
 
     transaction.on_commit(lambda: render_clip.delay(str(clip.pk)), robust=True)
@@ -31,7 +31,7 @@ def create_clip(actor, source: SourceVideo, **definition) -> Clip:
         with transaction.atomic():
             clip = Clip.objects.create(source=source, **definition)
             record("clip_requested", clip, actor, source=str(source.pk))
-            _dispatch(clip)
+            dispatch(clip)
     except IntegrityError:
         raise Conflict("duplicate_clip") from None
     return clip
@@ -46,7 +46,7 @@ def retry_clip(clip: Clip, actor) -> Clip:
     clip.status, clip.failure_reason = Clip.Status.QUEUED, ""
     clip.save(update_fields=["status", "failure_reason", "updated_at"])
     record("clip_retried", clip, actor)
-    _dispatch(clip)
+    dispatch(clip)
     return clip
 
 

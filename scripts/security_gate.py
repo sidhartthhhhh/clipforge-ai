@@ -1,4 +1,4 @@
-"""Enforce container security policy against a complete Trivy report."""
+"""Enforce security policy against a complete Trivy or pip-audit report."""
 
 import argparse
 import json
@@ -101,11 +101,53 @@ def evaluate(report, exceptions, image):
     }
 
 
+def evaluate_dependencies(report, exceptions, lockfile):
+    """Block every known vulnerability unless it has no fix and an exact, current exception."""
+    dependencies = report.get("dependencies") if isinstance(report, dict) else None
+
+    if not isinstance(dependencies, list) or not dependencies:
+        raise ValueError("Missing or empty pip-audit results")
+
+    blocked = []
+    accepted = []
+
+    for dependency in dependencies:
+        for vulnerability in dependency.get("vulns") or []:
+            finding = {
+                "cve": vulnerability["id"],
+                "package": dependency["name"],
+                "installed": dependency["version"],
+                "fixed": ", ".join(vulnerability.get("fix_versions") or []),
+                "target": lockfile,
+            }
+            described = {
+                "VulnerabilityID": finding["cve"],
+                "PkgName": finding["package"],
+                "InstalledVersion": finding["installed"],
+            }
+
+            if not finding["fixed"] and is_excepted(
+                described, exceptions, "python-dependencies", lockfile
+            ):
+                accepted.append(finding)
+            else:
+                blocked.append(finding)
+
+    return {
+        "total_vulnerabilities": len(blocked) + len(accepted),
+        "blocking_findings": blocked,
+        "accepted_findings": accepted,
+        "passed": not blocked,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--report", required=True, type=Path)
     parser.add_argument("--exceptions", required=True, type=Path)
-    parser.add_argument("--image", required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--image", help="image name of a Trivy report")
+    source.add_argument("--lockfile", help="lockfile of a pip-audit report")
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
 
@@ -116,7 +158,10 @@ def main():
         if not isinstance(exceptions, list):
             raise ValueError("Exceptions must be a JSON list")
 
-        summary = evaluate(report, exceptions, args.image)
+        if args.lockfile:
+            summary = evaluate_dependencies(report, exceptions, args.lockfile)
+        else:
+            summary = evaluate(report, exceptions, args.image)
 
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(

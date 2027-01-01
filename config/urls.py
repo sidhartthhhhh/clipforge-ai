@@ -3,6 +3,7 @@ from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.routers import SimpleRouter
 
+from apps.captions.views import ClipCaptionsView
 from apps.core.views import ThrottledLoginView, session
 from apps.health.views import live, ready, system_status
 from apps.ingestion.views import SourceVideoViewSet
@@ -18,6 +19,7 @@ router.register("audit", AuditEventViewSet)
 
 urlpatterns = [
     path("api/v1/", include(router.urls)),
+    path("api/v1/clips/<uuid:pk>/captions/", ClipCaptionsView.as_view()),
     path("accounts/login/", ThrottledLoginView.as_view(), name="login"),
     path("accounts/logout/", LogoutView.as_view(), name="logout"),
     path("api/v1/health/live/", live),

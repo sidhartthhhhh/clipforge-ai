@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from celery import shared_task
 from celery.exceptions import SoftTimeLimitExceeded
+from django.conf import settings
 from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
@@ -32,6 +33,7 @@ def render_clip(clip_id: str) -> str:
 
     storage = media_storage()
     video_key, thumbnail_key = _attempt_keys(clip)
+    previous = (clip.video_key, clip.thumbnail_key)
     try:
         processor = VideoProcessor(storage, timeout=PROCESS_LIMIT_SECONDS)
         stored = processor.render(
@@ -40,6 +42,8 @@ def render_clip(clip_id: str) -> str:
             start=clip.start,
             duration=clip.duration,
             layout=clip.layout,
+            captions=clip.captions.cues if clip.captioned else (),
+            caption_font=settings.CAPTION_FONT,
         )
         processor.render(video_key, thumbnail_key, thumbnail=True)
     except (MediaError, ValueError, KeyError):
@@ -49,13 +53,17 @@ def render_clip(clip_id: str) -> str:
     except OSError:
         failure = "storage_unavailable"
     else:
-        return _finish(
+        outcome = _finish(
             clip,
             status=Clip.Status.READY,
             video_key=video_key,
             thumbnail_key=thumbnail_key,
             **stored,
         )
+        if outcome == Clip.Status.READY:
+            # A clip rendered again, for example to add captions, replaces its old files.
+            _discard(*previous)
+        return outcome
     _discard(video_key, thumbnail_key)
     return _finish(clip, status=Clip.Status.FAILED, failure_reason=failure)
 

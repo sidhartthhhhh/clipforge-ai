@@ -19,7 +19,7 @@ class ClipViewSet(
     mixins.DestroyModelMixin,
     viewsets.GenericViewSet,
 ):
-    queryset = Clip.objects.select_related("source__permission")
+    queryset = Clip.objects.select_related("source__permission", "captions")
     serializer_class = ClipSerializer
 
     def perform_create(self, serializer):

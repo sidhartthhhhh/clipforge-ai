@@ -28,8 +28,18 @@ jobs:
 
       - run: uv sync --frozen && mkdir -p reports
 
+      # pip-audit also exits with an error for accepted findings. The policy step decides, and it
+      # fails when the report is missing or empty.
       - name: Python audit
-        run: uv run pip-audit --format json --output reports/python-audit.json
+        run: uv run pip-audit --format json --output reports/python-audit.json || true
+
+      - name: Enforce Python dependency policy
+        run: |
+          python3 scripts/security_gate.py \
+            --report reports/python-audit.json \
+            --exceptions docs/security/exceptions.json \
+            --lockfile uv.lock \
+            --output reports/policy-python.json
 
       - name: npm audit
         if: always()

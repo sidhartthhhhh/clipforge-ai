@@ -6,6 +6,7 @@
 - Add source uploads with validation, duplicate detection and size limits.
 - Add background clip rendering (1080x1920 crop or pad, or original shape) with retries,
   recovery of lost jobs, previews and downloads. Rights are rechecked at every step.
+- Draft captions from speech with a local model, edit them, and render them onto clips.
 - Play source videos in the clip studio and mark the start and end while watching.
 - Update dashboard development packages to resolve three published advisories.
 - Add source library and clip studio pages, sign-in state and sign-out.
