@@ -10,7 +10,9 @@ import {
 } from "../../lib/api";
 import { useAction } from "../../lib/use-action";
 import { useResource } from "../../lib/use-resource";
+import type { Selection } from "../../lib/selection";
 import Notice from "../notice";
+import Picker from "./picker";
 
 export default function Studio() {
   const sources = useResource<Source>("/api/v1/sources/", 15000);
@@ -20,6 +22,11 @@ export default function Studio() {
   const [preview, setPreview] = useState<{ id: string; url: string } | null>(
     null,
   );
+  const [sourceId, setSourceId] = useState("");
+  const [selection, setSelection] = useState<Selection>({
+    start: 0,
+    duration: 30,
+  });
   // Release the previous video's memory when the preview changes or closes.
   useEffect(
     () => () => {
@@ -30,6 +37,16 @@ export default function Studio() {
   const usable =
     sources.items?.filter((s) => s.status === "READY" && !s.denial_reason) ??
     [];
+
+  const selected = usable.find((s) => s.id === sourceId);
+  const choose = (id: string) => {
+    const total = usable.find((s) => s.id === id)?.duration ?? 30;
+    setSourceId(id);
+    setSelection({
+      start: 0,
+      duration: Math.min(30, Math.floor(total * 100) / 100),
+    });
+  };
 
   const addClip = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -63,7 +80,12 @@ export default function Studio() {
         <div className="columns">
           <label>
             Video
-            <select name="source" required defaultValue="">
+            <select
+              name="source"
+              required
+              value={selected ? sourceId : ""}
+              onChange={(e) => choose(e.target.value)}
+            >
               <option value="" disabled>
                 Choose a video
               </option>
@@ -93,7 +115,10 @@ export default function Studio() {
               type="number"
               min={0}
               step="any"
-              defaultValue={0}
+              value={Number.isNaN(selection.start) ? "" : selection.start}
+              onChange={(e) =>
+                setSelection({ ...selection, start: e.target.valueAsNumber })
+              }
               required
             />
           </label>
@@ -105,11 +130,25 @@ export default function Studio() {
               min={1}
               max={60}
               step="any"
-              defaultValue={30}
+              value={Number.isNaN(selection.duration) ? "" : selection.duration}
+              onChange={(e) =>
+                setSelection({ ...selection, duration: e.target.valueAsNumber })
+              }
               required
             />
           </label>
         </div>
+        {selected && (
+          <Picker
+            key={selected.id}
+            source={selected}
+            value={{
+              start: selection.start || 0,
+              duration: selection.duration || 0,
+            }}
+            onChange={setSelection}
+          />
+        )}
         <Notice error={create.error} />
         <button className="primary" disabled={create.busy}>
           Create clip

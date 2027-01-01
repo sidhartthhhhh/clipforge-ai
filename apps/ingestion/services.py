@@ -11,7 +11,14 @@ from apps.permissions.models import ReusePermission
 from apps.permissions.services import record
 from packages.storage.media import media_storage
 
-ALLOWED_SUFFIXES = (".mp4", ".m4v", ".mov", ".mkv", ".webm")
+CONTENT_TYPES = {
+    ".mp4": "video/mp4",
+    ".m4v": "video/mp4",
+    ".mov": "video/quicktime",
+    ".mkv": "video/x-matroska",
+    ".webm": "video/webm",
+}
+ALLOWED_SUFFIXES = tuple(CONTENT_TYPES)
 
 
 def ingest(permission: ReusePermission, title: str, upload: UploadedFile, actor) -> SourceVideo:
