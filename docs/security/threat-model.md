@@ -42,6 +42,11 @@ Source playback (`GET /api/v1/sources/{id}/video/`) requires a staff session and
 source, and rechecks the permission on every request. Range replies are limited to 4 MiB, so
 one viewer cannot hold a server thread for a whole file. Responses are private and not cached.
 
+Captions (`/api/v1/clips/{id}/captions/`) recheck the permission when requested, before
+transcription and when rendered. Speech stays on the host: the model runs in a child process
+with a deadline and downloads disabled. Transcripts and edits are untrusted text. They are
+limited in length and number and drawn as images, so they never reach FFmpeg's filter syntax.
+
 `packages/storage/local.py:LocalStorage.resolve/put` is a library boundary, not a network
 API. Callers supply relative keys; application-owned filesystem permissions are a prerequisite.
 An attacker who can already replace files as the service UID is not isolated from that service.
