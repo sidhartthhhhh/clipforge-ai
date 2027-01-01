@@ -1,1 +1,13 @@
-[]
+[
+  {
+    "cve": "CVE-2026-137940",
+    "image": "python-dependencies",
+    "package": "pillow",
+    "installed_version": "13.0.0",
+    "target": "uv.lock",
+    "approved_by": "Sidhartha Singh",
+    "reason": "No fixed Pillow release exists. The crash needs ImageMath integer division on an image loaded from a crafted TIFF; ClipForge uses neither ImageMath nor TIFF files.",
+    "mitigation": "Pillow only draws caption text onto new images and never opens uploaded files. Upgrade as soon as a fix is released.",
+    "expires": "2027-01-31"
+  }
+]

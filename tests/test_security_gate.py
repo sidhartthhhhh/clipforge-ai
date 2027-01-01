@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from scripts.security_gate import evaluate
+from scripts.security_gate import evaluate, evaluate_dependencies
 
 
 def make_report(severity, fixed_version="", secrets=None):
@@ -117,3 +117,41 @@ def test_secrets_always_block():
 def test_invalid_report_fails(report):
     with pytest.raises(ValueError):
         evaluate(report, [], "clipforge-backend")
+
+
+def audit(fixes=(), version="1.0"):
+    vulnerability = {"id": "CVE-TEST-001", "fix_versions": list(fixes)}
+    return {
+        "dependencies": [
+            {"name": "safe-package", "version": "2.0", "vulns": []},
+            {"name": "test-package", "version": version, "vulns": [vulnerability]},
+        ]
+    }
+
+
+@pytest.mark.parametrize(
+    ("report", "days", "changes", "expected"),
+    [
+        (audit(), 1, {}, True),
+        (audit(), 0, {}, False),
+        (audit(fixes=["1.1"]), 1, {}, False),
+        (audit(version="1.1"), 1, {}, False),
+        (audit(), 1, {"cve": "CVE-TEST-002"}, False),
+        (audit(), 1, {"image": "clipforge-backend"}, False),
+        (audit(), 1, {"approved_by": ""}, False),
+    ],
+)
+def test_dependency_exceptions_are_exact_and_temporary(report, days, changes, expected):
+    exception = make_exception(date.today() + timedelta(days=days))
+    exception |= {"image": "python-dependencies", "target": "uv.lock", **changes}
+
+    result = evaluate_dependencies(report, [exception], "uv.lock")
+
+    assert result["passed"] is expected
+    assert result["total_vulnerabilities"] == 1
+
+
+@pytest.mark.parametrize("report", [{}, [], {"dependencies": []}])
+def test_missing_dependency_results_are_an_error(report):
+    with pytest.raises(ValueError):
+        evaluate_dependencies(report, [], "uv.lock")

@@ -36,7 +36,9 @@ smoke:
 	docker compose exec -T backend python scripts/smoke.py
 security:
 	mkdir -p reports
-	uv run pip-audit --format json --output reports/python-audit.json
+	rm -f reports/python-audit.json
+	-uv run pip-audit --format json --output reports/python-audit.json
+	python3 scripts/security_gate.py --report reports/python-audit.json --exceptions docs/security/exceptions.json --lockfile uv.lock --output reports/policy-python.json
 	cd frontend && npm audit --audit-level=low
 status:
 	docker compose ps
