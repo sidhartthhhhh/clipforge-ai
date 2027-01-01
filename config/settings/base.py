@@ -25,6 +25,7 @@ INSTALLED_APPS = [
     "apps.permissions",
     "apps.ingestion",
     "apps.rendering",
+    "apps.captions",
 ]
 MIDDLEWARE = [
     "packages.logging.middleware.CorrelationMiddleware",
@@ -84,7 +85,7 @@ CELERY_TASK_ROUTES = {
     f"apps.{name}.*": {"queue": queue}
     for name, queue in [
         ("ingestion", "ingestion"),
-        ("ai", "ai"),
+        ("captions", "ai"),
         ("rendering", "rendering"),
         ("publishing", "publishing"),
     ]
@@ -105,11 +106,22 @@ CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
 CELERY_BEAT_SCHEDULE = {
     "foundation-heartbeat": {"task": "apps.automation.tasks.heartbeat", "schedule": 30.0},
     "recover-sources": {"task": "apps.ingestion.tasks.recover_sources", "schedule": 300.0},
+    "recover-captions": {"task": "apps.captions.tasks.recover_captions", "schedule": 300.0},
     "recover-clips": {"task": "apps.rendering.tasks.recover_clips", "schedule": 300.0},
 }
 STORAGE_MAX_BYTES = env.int("STORAGE_MAX_BYTES", default=10 * 1024**3)
 MAX_UPLOAD_BYTES = env.int("MAX_UPLOAD_BYTES", default=1024**3)
 STORAGE_ROOT = Path(env("STORAGE_ROOT", default=str(BASE_DIR / "storage")))
+# Folder of a local MLX Whisper model. Captions are switched off while this is empty.
+TRANSCRIPTION_MODEL = env("TRANSCRIPTION_MODEL", default="")
+# TTF/OTF file for captions. Pillow's own font, the last resort, covers plain English only.
+SYSTEM_FONTS = (
+    "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+)
+CAPTION_FONT = env(
+    "CAPTION_FONT", default=next((path for path in SYSTEM_FONTS if Path(path).is_file()), "")
+)
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,

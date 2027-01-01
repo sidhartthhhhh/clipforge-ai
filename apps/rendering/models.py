@@ -27,6 +27,8 @@ class Clip(models.Model):
     status = models.CharField(max_length=10, choices=Status, default=Status.QUEUED)
     # Incremented on every claim; also fences off results from an abandoned attempt.
     attempts = models.PositiveSmallIntegerField(default=0)
+    # Whether the finished video shows the saved captions.
+    captioned = models.BooleanField(default=False)
     failure_reason = models.CharField(max_length=60, blank=True)
     video_key = models.CharField(max_length=200, blank=True)
     thumbnail_key = models.CharField(max_length=200, blank=True)

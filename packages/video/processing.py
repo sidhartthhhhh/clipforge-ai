@@ -2,9 +2,11 @@ import json
 import math
 import shutil
 import subprocess
+from collections.abc import Sequence
 from pathlib import Path
 
 from packages.storage.local import LocalStorage
+from packages.video.captions import Cue, draw_track
 
 # Below CELERY_TASK_SOFT_TIME_LIMIT so FFmpeg stops cleanly before Celery ends the task.
 DEFAULT_TIMEOUT_SECONDS = 40
@@ -104,6 +106,17 @@ class VideoProcessor:
             video["width"], video["height"] = video["height"], video["width"]
         return data
 
+    def extract_audio(self, key: str, output: Path) -> bool:
+        """Write speech-ready audio, or return False when the video is silent."""
+        streams = self.metadata(key)["streams"]
+        if not any(s["codec_type"] == "audio" for s in streams):
+            return False
+        args = ["ffmpeg", "-nostdin", "-v", "error", "-protocol_whitelist", "file,pipe"]
+        args += ["-i", str(self.storage.resolve(key)), "-map", "0:a:0"]
+        args += ["-ac", "1", "-ar", "16000", "-fs", str(self.max_output_bytes), str(output)]
+        self.run(args)
+        return True
+
     def render(
         self,
         source: str,
@@ -113,6 +126,8 @@ class VideoProcessor:
         duration: float = 5,
         layout: str = "original",
         thumbnail: bool = False,
+        captions: Sequence[Cue] = (),
+        caption_font: str = "",
     ) -> dict:
         if (
             not all(math.isfinite(x) for x in (start, duration))
@@ -145,11 +160,22 @@ class VideoProcessor:
                 str(start),
                 "-i",
                 str(self.storage.resolve(source)),
-                "-map",
-                "0:v:0",
-                "-threads",
-                "1",
             ]
+            if captions:
+                video = next(s for s in metadata["streams"] if s["codec_type"] == "video")
+                width, height = 1080, 1920
+                if layout == "original":
+                    width, height = video["width"] // 2 * 2, video["height"] // 2 * 2
+                playlist, top = draw_track(
+                    captions, width, height, duration, directory, caption_font
+                )
+                args += ["-protocol_whitelist", "file,pipe", "-f", "concat", "-i", str(playlist)]
+                args += ["-filter_complex"]
+                args += [f"[0:v:0]{LAYOUT_FILTERS[layout]}[clip];[clip][1:v]overlay=0:{top}[out]"]
+                args += ["-map", "[out]"]
+            else:
+                args += ["-map", "0:v:0", "-vf", LAYOUT_FILTERS[layout]]
+            args += ["-threads", "1"]
             if thumbnail:
                 args += ["-frames:v", "1"]
             else:
@@ -176,7 +202,6 @@ class VideoProcessor:
                     "-movflags",
                     "+faststart",
                 ]
-            args += ["-vf", LAYOUT_FILTERS[layout]]
             args += ["-fs", str(self.max_output_bytes), str(output)]
             self.run(args)
             size = output.stat().st_size
