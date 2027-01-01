@@ -12,6 +12,7 @@ import { useAction } from "../../lib/use-action";
 import { useResource } from "../../lib/use-resource";
 import type { Selection } from "../../lib/selection";
 import Notice from "../notice";
+import CaptionEditor from "./captions";
 import Picker from "./picker";
 
 export default function Studio() {
@@ -176,6 +177,14 @@ export default function Studio() {
                 )}
                 {preview?.id === clip.id && (
                   <video src={preview.url} controls autoPlay playsInline />
+                )}
+                {!clip.denial_reason && (
+                  <CaptionEditor
+                    clip={clip}
+                    busy={change.busy}
+                    run={change.run}
+                    onRender={() => preview?.id === clip.id && setPreview(null)}
+                  />
                 )}
               </div>
               <span className="badge">{clip.status}</span>

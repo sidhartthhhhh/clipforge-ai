@@ -38,6 +38,13 @@ export type Source = {
   width: number | null;
   height: number | null;
 };
+export type Cue = { start: number; end: number; text: string };
+export type Captions = {
+  status: "QUEUED" | "TRANSCRIBING" | "READY" | "FAILED";
+  failure_reason: string;
+  language: string;
+  cues: Cue[];
+};
 export type Clip = {
   id: string;
   title: string;
@@ -49,6 +56,8 @@ export type Clip = {
   layout: "crop" | "pad" | "original";
   status: "QUEUED" | "RENDERING" | "READY" | "FAILED";
   failure_reason: string;
+  captioned: boolean;
+  captions: Captions | null;
   size: number | null;
 };
 
@@ -68,6 +77,15 @@ const messages: Record<string, string> = {
   duplicate_clip: "An identical clip already exists.",
   invalid_media: "The file is not a supported video.",
   file_missing: "The video file is missing from storage.",
+  captions_unavailable:
+    "Automatic captions are not set up on this server. See workers/README.md.",
+  captions_exist: "This clip already has captions.",
+  captions_not_ready: "The captions are not ready to edit yet.",
+  clip_not_ready: "Wait until the clip has finished rendering.",
+  no_speech: "No speech was found in this clip.",
+  transcription_failed: "The speech could not be transcribed.",
+  transcription_timeout: "Transcribing took too long.",
+  storage_unavailable: "The file storage is not available.",
   render_failed: "Rendering failed.",
   render_timeout: "Rendering took too long.",
   worker_lost: "Rendering was interrupted too many times.",
@@ -77,12 +95,20 @@ export function explain(code: string): string {
   return messages[code] ?? code.replaceAll("_", " ");
 }
 
+/** Field errors can be nested, one object per list item. */
+function describe(value: unknown): string {
+  if (Array.isArray(value)) return value.map(describe).join(" ").trim();
+  if (value && typeof value === "object")
+    return Object.values(value).map(describe).join(" ");
+  return String(value);
+}
+
 async function failure(response: Response): Promise<Error> {
   const body = await response.json().catch(() => null);
   const details = body?.error?.details;
   if (details && typeof details === "object") {
     const text = Object.entries(details)
-      .map(([field, value]) => `${field}: ${[value].flat().join(" ")}`)
+      .map(([field, value]) => `${field}: ${describe(value)}`)
       .join(" ");
     return new Error(text);
   }
@@ -109,7 +135,7 @@ export async function getBlob(path: string): Promise<Blob> {
 }
 
 export async function send(
-  method: "POST" | "DELETE",
+  method: "POST" | "PUT" | "DELETE",
   path: string,
   body?: object | FormData,
 ): Promise<void> {
